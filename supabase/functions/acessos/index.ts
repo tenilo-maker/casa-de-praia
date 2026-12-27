@@ -55,6 +55,28 @@ async function setup(b: Record<string, unknown>) {
   if (error) throw new Fail("Não consegui conferir o código.", 500);
   if (!data?.length) throw new Fail("Código inválido ou já usado.", 403);
   try { await create(b, "admin"); } catch (e) { await admin.from("setup").insert({ code_hash: hash }); throw e; }
+  await closeSetup();
+}
+
+// Convite: a pessoa abre um link com código de uso único e escolhe a própria senha.
+async function invite(b: Record<string, unknown>) {
+  const hash = await sha(text(b.code, 100));
+  const { data: c, error } = await admin.from("invites").select("*").eq("code_hash", hash).gt("expires_at", new Date().toISOString()).maybeSingle();
+  if (error) throw new Fail("Não consegui conferir o convite.", 500);
+  if (!c) throw new Fail("Este convite já foi usado ou venceu. Peça outro a quem administra o aplicativo.", 403);
+  if (b.password === undefined) return { name: c.name, username: c.username };
+  password(b.password);
+  const { data: used, error: e2 } = await admin.from("invites").delete().eq("code_hash", hash).select();
+  if (e2) throw new Fail("Não consegui conferir o convite.", 500);
+  if (!used.length) throw new Fail("Este convite já foi usado.", 403);
+  try { await create({ ...c, password: b.password }, role(c.role)); } catch (e) { await admin.from("invites").insert(c); throw e; }
+  if (c.role === "admin") await closeSetup();
+  return { username: c.username };
+}
+// Depois que existe quem administra, os códigos que criam administrador deixam de valer.
+async function closeSetup() {
+  const a = await admin.from("setup").delete().neq("code_hash", ""), b = await admin.from("invites").delete().eq("role", "admin");
+  if (a.error || b.error) console.error("closeSetup", a.error?.message, b.error?.message);
 }
 
 async function requireAdmin(req: Request) {
@@ -86,6 +108,7 @@ Deno.serve(async (req) => {
   try {
     const b = await req.json().catch(() => ({})) as Record<string, unknown>;
     if (b.action === "setup") { await setup(b); return reply({ ok: true }); }
+    if (b.action === "invite") return reply(await invite(b));
     const me = await requireAdmin(req);
     if (b.action === "create") await create(b, role(b.role));
     else if (b.action === "update") await update(b, me);

@@ -88,7 +88,7 @@ async function fromDatabase(b: Row, vapid: Keys) {
   const ids = mem.data.map((m) => m.user_id).filter((id) => id !== b.actor);
   const msgs = messages(b.table, b.op, b.rows ?? [], (id) => par.data.find((p) => p.id === id)?.name ?? "Sócio");
   if (!ids.length || !msgs.length) return { sent: 0, failed: 0 };
-  const { data, error } = await admin.from("push_subs").select("*").in("user_id", ids);
+  const { data, error } = await admin.from("push_subs").select("*").in("user_id", ids).gt("expires_at", new Date().toISOString());
   if (error) throw error;
   return send(data, msgs, vapid);
 }

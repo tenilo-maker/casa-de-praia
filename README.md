@@ -4,7 +4,9 @@ Aplicativo web para os sócios de uma casa: calendário de reservas, despesas co
 
 - Página estática: `index.html`, `app.js`, `estilo.css`. Não há etapa de build.
 - Banco, login e fotos: Supabase. A estrutura e as regras de acesso estão em `supabase/migrations`.
-- `supabase/functions/acessos` cria e altera acessos. Só quem é administrador pode usá-la.
+- `supabase/functions/entrar` envia o código de entrada por e-mail. Usa os segredos `GMAIL_USER` e `GMAIL_PASS`, que ficam só no Supabase.
+- `supabase/functions/acessos` cria convites e altera acessos. Só quem é administrador pode usá-la.
+- `supabase/functions/avisos` envia as notificações de celular.
 - `config.js` guarda o endereço e a chave pública do banco. Nunca coloque aqui a chave secreta.
 
 Perfis: administrador e sócio veem tudo; zelador vê o calendário e as listas de comprar e arrumar.

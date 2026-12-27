@@ -81,11 +81,31 @@ acerto(){
  <section><div class="row"><h2>Pagamentos entre sócios</h2><button class="btn" data-do="pay" ${ok()?'':'disabled'}>Adicionar</button></div>${ps.length?'<div>'+ps.map(p=>`<button class="item" data-do="pay" data-id="${esc(p.id)}">${av(p.from)}<span><b>${esc(name(p.from))} pagou ${esc(name(p.to))}</b><span class="muted">${brl4(p.date)}</span></span><span class="v">${brl(p.cents)}</span></button>`).join('')+'</div>':'<p class="muted">Nenhum pagamento registrado.</p>'}</section>`},
 notas(){const o=[...N].sort((a,b)=>(a.at||0)-(b.at||0)),d=o.filter(n=>n.done);
  return`<section><h2>Bloco de notas</h2><button class="btn main" data-do="note" ${ok()?'':'disabled'}>Nova anotação</button></section>${NKS().map(([k,l])=>{const x=o.filter(n=>n.kind===k&&!n.done);return x.length||k!=='etc'?`<section><h2>${l}${x.length?` (${x.length})`:''}</h2>${x.length?'<div>'+x.map(noteItem).join('')+'</div>':`<p class="muted">${k==='buy'?'Nada para comprar.':'Nada para arrumar.'}</p>`}</section>`:''}).join('')}${d.length?`<section><h2>Já resolvido</h2><div>${d.map(noteItem).join('')}</div></section>`:''}`},
-casa(){const conta=`<section><h2>Sua conta</h2><p>${esc(M.name)} (usuário ${esc(M.username)})</p><div class="row" style="justify-content:start"><button class="btn" data-do="pw">Trocar senha</button><button class="btn" data-do="sair">Sair</button></div></section>`;if(!socio())return conta;
+casa(){const conta=`<section><h2>Sua conta</h2><p>${esc(M.name)} (usuário ${esc(M.username)})</p><div class="row" style="justify-content:start"><button class="btn" data-do="pw">Trocar senha</button><button class="btn" data-do="sair">Sair</button></div></section>`,aviso=pushBox();if(!socio())return aviso+conta;
  return`<section><div class="row"><h2>Sócios e rateio</h2><button class="btn" data-do="set" ${ok()?'':'disabled'}>Cadastrar ou editar</button></div><div>${A.map(k=>`<div class="item">${av(k)}<span><b>${esc(name(k))}</b></span><span class="v">${S.mode==='pct'?(+S.pct[k]||0).toLocaleString('pt-BR')+'%':'1/'+A.length}</span></div>`).join('')}</div><p class="muted">${S.mode==='pct'?'Cada um tem um percentual.':'Partes iguais.'} Mudar os sócios ou a regra vale só para novas despesas; as já lançadas ficam como estão.</p></section>
  <section><div class="row"><h2>Acessos</h2>${M.role==='admin'?`<button class="btn" data-do="mem" ${ok()?'':'disabled'}>Convidar</button>`:''}</div><div>${MS.map(m=>{const x=`<span class="av ${m.partner_id?'p'+m.partner_id:'pg'}">${esc((m.name[0]||'?').toUpperCase())}</span><span><b>${esc(m.name)}</b><span class="muted">${esc(m.username)} · ${roleOf(m)}</span></span><span class="v">${m.active?'':'Bloqueado'}</span>`;return M.role==='admin'?`<button class="item" data-do="mem" data-id="${esc(m.user_id)}">${x}</button>`:`<div class="item">${x}</div>`}).join('')}${INV.map(m=>`<button class="item" data-do="conv" data-id="${esc(m.username)}"><span class="av ${m.partner_id?'p'+m.partner_id:'pg'}">${esc((m.name[0]||'?').toUpperCase())}</span><span><b>${esc(m.name)}</b><span class="muted">${esc(m.username)} · ${roleOf(m)}</span></span><span class="v">${Date.parse(m.expires_at)<Date.now()?'Convite vencido':'Convidado'}</span></button>`).join('')}</div><p class="muted">O zelador vê o calendário e as listas de comprar e arrumar. Despesas, acerto e outras anotações ficam só para os sócios.</p></section>
  <section><h2>Como funciona</h2><p>A reserva vai do dia de chegada ao dia de saída. Um sócio pode chegar no mesmo dia em que outro sai. Se as datas baterem, o aplicativo avisa, e vocês decidem.</p></section>
- ${conta}`}};
+ ${aviso}${conta}`}};
+/* avisos no celular */
+let PU='';const enc=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),dec=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const canPush=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window,isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+const PT={
+ on:['Este aparelho recebe os avisos.','<button class="btn" data-do="poff">Desativar neste aparelho</button>'],
+ off:['Ative em cada aparelho em que quiser receber.','<button class="btn main" data-do="pon">Ativar avisos</button>'],
+ denied:['Os avisos estão bloqueados. Libere as notificações deste aplicativo nos ajustes do celular ou do navegador e abra de novo.',''],
+ ios:['No iPhone, os avisos só funcionam com o aplicativo na Tela de Início (iOS 16.4 ou mais novo). No Safari, toque em Compartilhar e em Adicionar à Tela de Início. Depois abra por lá, entre e ative os avisos aqui.',''],
+ no:['Este navegador não recebe avisos.','']};
+const pushBox=()=>PU?`<section><h2>Avisos no celular</h2><p>${socio()?'Nova reserva ou cancelamento, nova despesa e novos itens para comprar ou arrumar.':'Nova reserva ou cancelamento e novos itens para comprar ou arrumar.'}</p><p class="muted">${PT[PU][0]}</p>${PT[PU][1]?`<div>${PT[PU][1]}</div>`:''}</section>`:'';
+const savePush=async s=>{const j=s.toJSON();chk(await sb.rpc('save_push',{p_endpoint:s.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth}))};
+const reg=async()=>{await navigator.serviceWorker.register('sw.js');return navigator.serviceWorker.ready};
+/* o aparelho pode trocar de chave ou de dono: ao abrir, confirma a inscrição de quem já ativou */
+async function pushInit(){try{
+  if(!canPush())PU=isIOS()?'ios':'no';else if(Notification.permission==='denied')PU='denied';
+  else{const g=await navigator.serviceWorker.getRegistration();let s=await g?.pushManager.getSubscription();const mine=localStorage.avisos===M.user_id;
+   if(mine&&Notification.permission==='granted'){s||=await(await reg()).pushManager.subscribe(pushOpt());await savePush(s);PU='on'}else PU='off'}
+ }catch{PU=localStorage.avisos===M?.user_id?'on':'off'}if(M)render()}
+const pushOpt=()=>({userVisibleOnly:true,applicationServerKey:dec(CASA.push)});
+async function pushOff(){const g=canPush()&&await navigator.serviceWorker.getRegistration(),s=await g?.pushManager?.getSubscription();delete localStorage.avisos;if(!s)return;await s.unsubscribe();await sb.rpc('drop_push',{p_endpoint:s.endpoint})}
 const shift=n=>{const[y,m]=ym.split('-').map(Number),d=new Date(Date.UTC(y,m-1+n,1));return d.toISOString().slice(0,7)};
 const TABS=()=>socio()?Object.keys(V):['calendario','notas','casa'];
 function render(){if(!M)return;const af=document.activeElement?.dataset||{},fd=af.do,fi=af.id;const h=location.hash.slice(1);tab=TABS().includes(h)?h:'calendario';$('house').textContent=S.house;$('view').innerHTML=V[tab]();$('nav').hidden=false;$('casa-l').textContent=socio()?'Casa':'Conta';document.querySelectorAll('nav a').forEach(a=>a.hidden=!TABS().includes(a.hash.slice(1)));document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));if(fd&&fi&&!F)[...document.querySelectorAll('#view [data-do]')].find(x=>x.dataset.do===fd&&x.dataset.id===fi)?.focus({preventScroll:true})}
@@ -151,11 +171,12 @@ $('dlg').addEventListener('submit',async e=>{e.preventDefault();if(!F||busy||F.k
  try{
   if(f.kind==='exp'&&photo){d.receipt=f.v.receipt=await up('recibos',photo);photo=null}
   if(f.kind==='note'){while(pics.length){const id=await up('notas',pics[0].b);URLS.set(id,{url:pics[0].url,t:Date.now()});f.v.photos=[...f.v.photos,id];pics=pics.slice(1)}d.photos=f.v.photos}
-  /* um item por linha; se a gravação falhar no meio, só o que falta continua no campo */
-  if(f.kind==='note'&&!f.id&&d.kind!=='etc'&&!d.photos.length){let l=d.text.split('\n').map(x=>x.trim()).filter(Boolean);while(l.length>1){chk(await sb.from('notes').upsert({id:crypto.randomUUID(),...d,text:l[0]}));l=l.slice(1);f.v.text=l.join('\n');if(F===f)$('f-text').value=f.v.text;d.at++}d.text=l[0]}
+  /* um item por linha, todos na mesma gravação: ou entram todos, ou nenhum */
+  const many=f.kind==='note'&&!f.id&&d.kind!=='etc'&&!d.photos.length?d.text.split('\n').map(x=>x.trim()).filter(Boolean):[];
   if(f.kind==='set'){chk(await sb.rpc('save_house',{p_house:d.house,p_mode:d.mode,p_pct:d.pct,p_people:d.people}));await load('house').catch(()=>{})}
   else if(f.kind==='mem'){const r=await fn(d);await load('members').catch(()=>{});if(r.code){render();if(F===f)linkOf(d,r.code);return}}
   else if(f.kind==='pw'){const{error}=await sb.auth.updateUser(d);if(error)throw{show:error.code==='same_password'?'A nova senha é igual à atual.':error.code==='weak_password'?'Senha fraca. Escolha outra.':'Não consegui trocar a senha. Saia, entre de novo e tente outra vez.'}}
+  else if(many.length>1)await put('notes',many.map((text,i)=>({id:crypto.randomUUID(),...d,text,at:d.at+i})));
   else{f.id||=crypto.randomUUID();await put(TB[f.kind],{id:f.id,...d})}
   if(F===f)close();if(d.date&&f.kind==='exp')ym=d.date.slice(0,7);if(f.kind==='res')ym=d.from.slice(0,7);render();toast('Salvo.')
  }catch(x){if(F===f){if(f.kind==='note')sub();bad(pics.length?'Não consegui guardar a foto. Tente de novo ou remova a foto para salvar sem ela.':photo?'Não consegui guardar a foto. Tente de novo ou remova a foto para salvar sem ela.':errT(x));if(photo)$('scan').innerHTML='<button type="button" class="btn" data-do="nofoto">Remover foto</button>'}}
@@ -199,8 +220,13 @@ const ACT={
  async uninv(){if(busy)return;const f=F;busy=true;try{await fn({action:'invite_cancel',username:f.v.username});await load('members').catch(()=>{});if(F===f)close();toast('Convite cancelado.')}catch(e){if(F===f)$('err').textContent=errT(e)}finally{busy=false}},
  async copy(){try{await navigator.clipboard.writeText(F.v.link);$('live').textContent='Link copiado.'}catch{$('live').textContent='Toque no link e segure para copiar.'}},
  async share(){if(!navigator.share)return ACT.copy();try{await navigator.share({text:`${F.v.name}, este é o seu convite para o aplicativo ${S.house}: ${F.v.link}`})}catch(e){if(e.name!=='AbortError')ACT.copy()}},
+ async pon(b){b.disabled=true;let s;try{if(await Notification.requestPermission()!=='granted'){PU=Notification.permission==='denied'?'denied':'off';return render()}
+   const g=await reg();s=await g.pushManager.getSubscription();if(s&&enc(s.options.applicationServerKey)!==CASA.push){await s.unsubscribe();s=null}s||=await g.pushManager.subscribe(pushOpt());await savePush(s);localStorage.avisos=M.user_id;PU='on';render()
+  }catch{render();return toast('Não consegui ativar os avisos. Tente de novo.')}
+  const t=await sb.functions.invoke('avisos',{body:{action:'test',endpoint:s.endpoint}}).catch(()=>({}));toast(t.data?.sent?'Avisos ativados. Enviei um teste agora.':'Avisos ativados, mas o teste não saiu.')},
+ async poff(b){b.disabled=true;try{await pushOff();toast('Avisos desativados neste aparelho.')}catch{toast('Não consegui falar com o servidor, mas este aparelho não mostra mais avisos.')}PU='off';render()},
  pw(){open('pw','',{p1:'',p2:''})},
- async sair(){await sb.auth.signOut({scope:'local'});location.hash='';location.reload()}};
+ async sair(){await pushOff().catch(()=>{});await sb.auth.signOut({scope:'local'});location.hash='';location.reload()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b&&!b.disabled)ACT[b.dataset.do](b)});
 addEventListener('hashchange',()=>{if(M)render();else gate();scrollTo(0,0)});
 
@@ -248,7 +274,7 @@ async function enter(id){const{data,error}=await sb.from('members').select('*').
  if(!data?.active){await sb.auth.signOut({scope:'local'});return gate('Seu acesso está bloqueado. Fale com quem administra o aplicativo.')}
  M=data;say('Carregando os dados da casa…');render();const tm={};
  const ch=sb.channel('casa');['partners','house','rule','reservations','expenses','payments','notes'].filter(t=>socio()||['partners','house','reservations','notes'].includes(t)).forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},()=>{clearTimeout(tm[t]);tm[t]=setTimeout(()=>load(t).catch(()=>{}),250)}));ch.subscribe();
- await sync()}
+ await sync();pushInit()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});addEventListener('online',sync);
 (async()=>{const{data}=await sb.auth.getSession();if(!data.session)return gate();try{await enter(data.session.user.id)}catch{say('Sem conexão. Abra de novo quando a internet voltar.');addEventListener('online',()=>location.reload())}})();
 }

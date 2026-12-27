@@ -59,6 +59,10 @@ const resItem=r=>{const t=socio()?'button':'div';return`<${t} class="item"${soci
 const vaz=(k,t)=>`<p class="none">${[...k].every(x=>ready[x])?t:'Carregando…'}</p>`;
 const mes=()=>{const[y,m]=ym.split('-').map(Number);return MES[m-1]+' de '+y};
 const troca=()=>`<div class="mes"><button class="ic" data-do="mon" data-n="-1" aria-label="Mês anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>${mes()}</h2><button class="ic" data-do="mon" data-n="1" aria-label="Próximo mês"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>`;
+/* total de cada mês, seis por vez, com o mês escolhido em destaque; pagamentos entre sócios não entram */
+const graf=()=>{if(!ready.e||!E.length)return'';const at=(m,n)=>{const[y,k]=m.split('-').map(Number);return new Date(Date.UTC(y,k-1+n,1)).toISOString().slice(0,7)},hj=today().slice(0,7),fim=ym>hj?ym:ym<at(hj,-5)?at(ym,5):hj;
+ const l=[-5,-4,-3,-2,-1,0].map(n=>{const m=at(fim,n);return{m,v:E.reduce((s,e)=>s+(e.date.startsWith(m)?e.cents:0),0)}}),mx=Math.max(1,...l.map(x=>x.v));
+ return`<section><h2>Total por mês</h2><div class="graf">${l.map(({m,v})=>{const[y,k]=m.split('-'),n=MES[k-1];return`<button data-do="ir" data-d="${m}" ${m===ym?'aria-current="true"':''} aria-label="${n} de ${y}, ${brl(v)}"><b>${Math.round(v/100).toLocaleString('pt-BR')}</b><u style="height:${v?Math.max(3,Math.round(v/mx*120)):0}px"></u><span>${n.slice(0,3).toLowerCase()}<small>${y}</small></span></button>`}).join('')}</div><p class="muted">Valores em reais, sem os centavos. Toque em um mês para ver os lançamentos e as categorias.</p></section>`};
 const act=(d,t)=>`<div class="act"><button class="btn main" data-do="${d}" ${ok()?'':'disabled'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>${t}</button></div>`;
 const emDias=n=>n===1?'amanhã':`em ${n} dias`;
 /* o cabeçalho responde a pergunta de cada tela: [frase, detalhe] */
@@ -83,13 +87,13 @@ calendario(){
   w+=`<div class="wk" style="height:${Math.max(64,50+lanes.length*40)}px">${d}${bars}</div>`}
  const hs=Object.keys(H).filter(q=>q.startsWith(ym)).map(q=>+q.slice(8)+' '+H[q]).join(', ');
  const nx=R.filter(r=>r.to>=t).sort((a,b)=>a.from<b.from?-1:1),yr=String(y),n=Object.fromEntries(K.map(k=>[k,R.filter(r=>r.who===k).reduce((s,r)=>s+Math.max(0,Math.min(dn(r.to),dn(y+1+'-01-01'))-Math.max(dn(r.from),dn(yr+'-01-01'))),0)])),mx=Math.max(1,...Object.values(n));
- return`<section class="cal">${troca()}<div class="grade"><div class="wd">${['dom','seg','ter','qua','qui','sex','sáb'].map(d=>`<span>${d}</span>`).join('')}</div>${w}</div>
+ return`${pushNow()}<section class="cal">${troca()}<div class="grade"><div class="wd">${['dom','seg','ter','qua','qui','sex','sáb'].map(d=>`<span>${d}</span>`).join('')}</div>${w}</div>
  <div class="row pe"><p class="muted">${hs?'Feriados: '+hs+'.':''}</p>${ym!==t.slice(0,7)?'<button class="btn" data-do="hoje">Voltar para hoje</button>':''}</div></section>
  <div class="cols"><section><h2>Próximas reservas</h2>${nx.length?'<div class="list">'+nx.map(resItem).join('')+'</div>':vaz('r','Nenhuma reserva futura.'+(so?' Toque no dia de chegada para fazer a primeira.':''))}</section>
  ${so?`<section><h2>Noites reservadas em ${y}</h2><div class="bars">${K.filter(k=>A.includes(k)||n[k]).map(k=>`<div><span>${esc(name(k))}</span><u class="p${k}" style="width:${n[k]/mx*100}%"></u><span>${n[k]}</span></div>`).join('')}</div></section>`:''}</div>${so?act('new','Reservar'):''}`},
 despesas(){
  const l=E.filter(e=>e.date.startsWith(ym)).sort((a,b)=>a.date<b.date?1:-1),c={};l.forEach(e=>c[e.cat]=(c[e.cat]||0)+e.cents);const cs=Object.entries(c).sort((a,b)=>b[1]-a[1]);
- return`${troca()}<div class="cols"><section><h2>Lançamentos</h2>${l.length?'<div class="list">'+l.map(e=>`<button class="item" data-do="exp" data-id="${esc(e.id)}">${av(e.paid)}<span><b>${esc(e.desc)}</b><span class="muted">${br(e.date)} · ${esc(name(e.paid))} pagou${e.receipt?' · com recibo':''}</span></span><span class="v">${brl(e.cents)}</span></button>`).join('')+'</div>':vaz('e','Nenhuma despesa neste mês.')}</section>
+ return`${troca()}${graf()}<div class="cols"><section><h2>Lançamentos</h2>${l.length?'<div class="list">'+l.map(e=>`<button class="item" data-do="exp" data-id="${esc(e.id)}">${av(e.paid)}<span><b>${esc(e.desc)}</b><span class="muted">${br(e.date)} · ${esc(name(e.paid))} pagou${e.receipt?' · com recibo':''}</span></span><span class="v">${brl(e.cents)}</span></button>`).join('')+'</div>':vaz('e','Nenhuma despesa neste mês.')}</section>
  ${cs.length?`<section><h2>Por categoria</h2><div class="bars">${cs.map(([k,v])=>`<div><span>${esc(k)}</span><u style="width:${Math.max(2,v/cs[0][1]*100)}%"></u><span>${brl(v)}</span></div>`).join('')}</div></section>`:''}</div>${act('exp','Lançar despesa')}`},
 acerto(){
  const b=balance(),s=settle(b),ps=[...P].sort((x,y)=>x.date<y.date?1:-1),up=ready.e&&ready.p;
@@ -106,14 +110,16 @@ casa(){const conta=`<section><h2>Sua conta</h2><div class="cartao">${CT[M.user_i
  <section><h2>Como reservar</h2><p>A reserva vai do dia de chegada ao dia de saída. Um sócio pode chegar no mesmo dia em que outro sai. Se as datas baterem, o aplicativo avisa, e vocês decidem.</p></section></div>`}};
 /* avisos no celular */
 let PU='';const enc=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),dec=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-const canPush=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window,isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+const canPush=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window,app=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches,isAnd=()=>/Android/.test(navigator.userAgent),isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
 const PT={
  on:['Este aparelho recebe os avisos.','<button class="btn" data-do="poff">Desativar neste aparelho</button>'],
  off:['Ative em cada aparelho em que quiser receber.','<button class="btn main" data-do="pon">Ativar avisos</button>'],
  denied:['Os avisos estão bloqueados. Libere as notificações deste aplicativo nos ajustes do celular ou do navegador e abra de novo.',''],
- ios:['No iPhone, os avisos só funcionam com o aplicativo na Tela de Início (iOS 16.4 ou mais novo). No Safari, toque em Compartilhar e em Adicionar à Tela de Início. Depois abra por lá, entre e ative os avisos aqui.',''],
+ ios:['No iPhone, os avisos só funcionam com o aplicativo na Tela de Início e com o iOS 16.4 ou mais novo.','<a class="btn" href="#instalar">Ver como instalar</a>'],
  no:['Este navegador não recebe avisos.','']};
-const pushBox=()=>PU?`<section><h2>Avisos no celular</h2><div class="cartao"><p>${socio()?'Nova reserva ou cancelamento, nova despesa e novos itens para comprar ou arrumar.':'Nova reserva ou cancelamento e novos itens para comprar ou arrumar.'}</p><p class="muted">${PT[PU][0]}</p>${PT[PU][1]?`<div>${PT[PU][1]}</div>`:''}</div></section>`:'';
+const pushBox=()=>PU?`<section><h2>Avisos no celular</h2><div class="cartao"><p>${socio()?'Reserva nova, alterada ou cancelada, nova despesa e novos itens para comprar ou arrumar. As reservas também chegam por e-mail.':'Reserva nova, alterada ou cancelada e novos itens para comprar ou arrumar. As reservas também chegam por e-mail.'}</p><p class="muted">${PT[PU][0]}</p>${PT[PU][1]?`<div>${PT[PU][1]}</div>`:''}</div></section>`:'';
+/* quem abre pelo ícone vê o convite para ativar os avisos logo na primeira tela */
+const pushNow=()=>PU==='off'&&app()&&!localStorage.avisoNao?`<section class="cartao"><h2>Receba as notificações</h2><p>${socio()?'Reservas, despesas e itens para comprar ou arrumar.':'Reservas e itens para comprar ou arrumar.'} Toque em Ativar avisos e depois em Permitir.</p><div class="row ini"><button class="btn main" data-do="pon">Ativar avisos</button><button class="btn" data-do="naoAviso">Agora não</button></div></section>`:'';
 const savePush=async s=>{const j=s.toJSON();chk(await sb.rpc('save_push',{p_endpoint:s.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth}))};
 const reg=async()=>{await navigator.serviceWorker.register('sw.js');return navigator.serviceWorker.ready};
 /* o aparelho pode trocar de chave ou de dono: ao abrir, confirma a inscrição de quem já ativou */
@@ -139,14 +145,29 @@ const opt=()=>{const b=F.kind==='pay'?balance():{};return K.filter(k=>A.includes
 const fld=(k,l,a='')=>`<label class="f">${l}<input id="f-${k}" name="${k}" value="${esc(F.v[k])}" autocomplete="off" ${a}></label>`;
 const foot=(del)=>`<p id="live" class="note"></p><p id="err" class="warn" role="alert"></p><div class="row">${del?'<button type="button" class="btn" data-do="del">Excluir</button>':'<button type="button" class="btn" data-do="close">Cancelar</button>'}<button class="btn main" id="save">Salvar</button></div>`;
 const head=t=>`<div class="row"><h2 id="dt">${t}</h2><button type="button" class="ic" data-do="close" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+/* convite pronto para o WhatsApp, com o passo a passo; o endereço é o do próprio aplicativo */
+const SITE=()=>location.origin+location.pathname;
+const zap=(m,link,novo)=>'https://wa.me/?text='+encodeURIComponent(`Olá, ${m.name}! ${novo?'Este é o seu convite para o':'Este é o passo a passo do'} aplicativo ${S.house}.
+
+1. Abra este link no celular${novo&&!m.email?' e informe o seu e-mail':''}:
+${link}
+
+2. Coloque o aplicativo na tela inicial.
+iPhone, pelo Safari: toque em Compartilhar (se não aparecer, toque antes em •••) e em Adicionar à Tela de Início.
+Android, pelo Chrome: toque no menu ⋮, em Adicionar à tela inicial ou Instalar app e em Instalar.
+
+3. Abra pelo ícone novo e entre com o seu e-mail. Você recebe um código de 6 números, sem senha.
+
+4. Toque em Ativar avisos e em Permitir para receber as notificações. No iPhone, precisa do iOS 16.4 ou mais novo.${novo?'\n\nO convite é só seu e vale 30 dias.':''}`);
+const bZap=(m,link,novo,main)=>`<a class="btn${main?' main':''}" target="_blank" rel="noopener" href="${zap(m,link,novo)}">Enviar no WhatsApp</a>`,bMail='<button type="button" class="btn main" data-do="gmail">Enviar por e-mail</button>';
 const D={
 res:()=>head(F.id?'Editar reserva':'Nova reserva')+`<fieldset class="f"><legend>Quem vai</legend>${radios('who',who(),F.v.who)}</fieldset><div class="two">${fld('from','Chegada','type="date" required')}${fld('to','Saída','type="date" required')}</div>${fld('note','Observação (opcional)','maxlength="120"')}`+foot(F.id),
 exp:()=>head(F.id?'Editar despesa':'Lançar despesa')+`<label class="photo" id="ph"><span id="pht">${F.v.receipt?'Trocar a foto do recibo':'Fotografar ou escolher recibo'}</span><input type="file" id="f-foto" accept="image/*"></label>${F.v.receipt?`<p><button type="button" class="btn" data-do="rec">Ver recibo guardado</button></p>`:''}<p class="note" id="scan" role="status"></p>${fld('val','Valor (R$)','inputmode="decimal" placeholder="0,00" required')}${fld('desc','Descrição','maxlength="80" required')}<div class="two">${fld('date','Data','type="date" required')}<label class="f">Categoria<select id="f-cat" name="cat">${CAT.map(c=>`<option ${c===F.v.cat?'selected':''}>${c}</option>`).join('')}</select></label></div><fieldset class="f"><legend>Quem pagou</legend>${radios('paid',who(),F.v.paid)}</fieldset><fieldset class="f"><legend>Como dividir</legend>${radios('mode',[['rule',S.mode==='pct'?'Regra da casa':'Partes iguais'],['some','Só entre alguns'],['vals','Valores']],F.v.mode)}</fieldset><div id="sb"></div>`+foot(F.id),
 pay:()=>head(F.id?'Editar pagamento':'Registrar pagamento')+`<fieldset class="f"><legend>Quem pagou</legend>${radios('from',who(),F.v.from)}</fieldset><fieldset class="f"><legend>Quem recebeu</legend>${radios('to',who(),F.v.to)}</fieldset><div class="two">${fld('val','Valor (R$)','inputmode="decimal" placeholder="0,00" required')}${fld('date','Data','type="date" required')}</div>`+foot(F.id),
 note:()=>head(F.id?'Editar anotação':'Nova anotação')+`<fieldset class="f"><legend>Tipo</legend>${radios('kind',NKS(),F.v.kind)}</fieldset><label class="f">O que anotar<textarea id="f-text" name="text" maxlength="2000">${esc(F.v.text)}</textarea></label><div id="sb"></div>`+foot(F.id),
-mem:()=>{const me=F.id===M.user_id;return head(F.id?'Editar acesso':'Convidar')+fld('name','Nome','maxlength="40" required')+(me?`<p class="note any">E-mail: ${esc(F.v.email)}. Para trocar, peça a outro administrador.</p>`:fld('email',F.id?'E-mail':'E-mail (se deixar vazio, a pessoa informa)','type="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="120"'))+(me?'':`<fieldset class="f"><legend>Perfil</legend>${radios('role',[['socio','Sócio'],['zelador','Zelador'],["admin","Administrador"]],F.v.role)}</fieldset>`)+'<div id="sb"></div>'+(F.id?(me?'':`<fieldset class="f"><legend>Situação</legend>${radios('active',[['1','Liberado'],['0','Bloqueado']],F.v.active)}</fieldset><div><button type="button" class="btn" data-do="drop">Desconectar os aparelhos</button><p class="note">Use se a pessoa perder o celular. Para voltar, ela entra com um novo código.</p></div>`):'<p class="note">Vou gerar um link de uso único para você enviar. A pessoa confirma o e-mail com um código, sem senha.</p>')+foot()},
-link:()=>head('Convite pronto')+`<p>Envie este link só para ${esc(F.v.name)}, em conversa particular. Ele serve para um cadastro, vale 30 dias e não aparece de novo.</p><p class="cartao any" style="user-select:all">${esc(F.v.link)}</p><p id="live" class="note"></p><p id="err" class="warn" role="alert"></p><div class="row"><button type="button" class="btn" data-do="copy">Copiar link</button><a class="btn main" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${F.v.name}, este é o seu convite para o aplicativo ${S.house}. Abra o link, confirme o seu e-mail e pronto: ${F.v.link}`)}">Enviar no WhatsApp</a></div>`,
-conv:()=>head('Convite de '+esc(F.v.name))+`<p>${esc(F.v.name)} ainda não entrou. Perfil: ${roleOf(F.v)}. ${F.v.email?`E-mail: ${esc(F.v.email)}.`:'O e-mail será informado por ela.'} O convite vale até ${loc(F.v.expires_at)}.</p><p class="note">Um novo link cancela o anterior.</p><p id="live" class="note"></p><p id="err" class="warn" role="alert"></p><div class="row"><button type="button" class="btn" data-do="uninv">Cancelar convite</button><button type="button" class="btn main" data-do="reinv">Gerar novo link</button></div>`,
+mem:()=>{const me=F.id===M.user_id;return head(F.id?'Editar acesso':'Convidar')+fld('name','Nome','maxlength="40" required')+(me?`<p class="note any">E-mail: ${esc(F.v.email)}. Para trocar, peça a outro administrador.</p>`:fld('email',F.id?'E-mail':'E-mail (se deixar vazio, a pessoa informa)','type="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="120"'))+(me?'':`<fieldset class="f"><legend>Perfil</legend>${radios('role',[['socio','Sócio'],['zelador','Zelador'],["admin","Administrador"]],F.v.role)}</fieldset>`)+'<div id="sb"></div>'+(F.id?(me?'':`<fieldset class="f"><legend>Situação</legend>${radios('active',[['1','Liberado'],['0','Bloqueado']],F.v.active)}</fieldset><div><button type="button" class="btn" data-do="drop">Desconectar os aparelhos</button><p class="note">Use se a pessoa perder o celular. Para voltar, ela entra com um novo código.</p></div>`)+(F.v.active==='1'?`<div class="f"><p>Passo a passo para instalar e receber notificações</p><div class="row ini"><button type="button" class="btn" data-do="gmail">Enviar por e-mail</button>${bZap({name:F.v.name},SITE()+'#instalar')}</div></div>`:''):'<p class="note">Vou gerar um convite de uso único, com o passo a passo para instalar no iPhone ou no Android. Você envia pelo WhatsApp ou por e-mail.</p>')+foot()},
+link:()=>head('Convite pronto')+`<p>Envie só para ${esc(F.v.name)}, em conversa particular. A mensagem já leva o passo a passo para instalar no iPhone e no Android. O link serve para um cadastro, vale 30 dias e não aparece de novo.</p><p class="cartao any" style="user-select:all">${esc(F.v.link)}</p><p id="live" class="note"></p><p id="err" class="warn" role="alert"></p><div class="row"><button type="button" class="btn" data-do="copy">Copiar link</button>${bZap(F.v,F.v.link,1,!F.v.email)}${F.v.email?bMail:''}</div>`,
+conv:()=>head('Convite de '+esc(F.v.name))+`<p>${esc(F.v.name)} ainda não entrou. Perfil: ${roleOf(F.v)}. ${F.v.email?`E-mail: ${esc(F.v.email)}.`:'O e-mail será informado pela própria pessoa.'} O convite vale até ${loc(F.v.expires_at)}.</p>${convOk(F.v)?`<p>O convite já leva o passo a passo para instalar no iPhone e no Android.</p><div class="row ini">${bMail}${bZap(F.v,SITE()+'#instalar',1)}</div>`:''}<p id="live" class="note"></p><p id="err" class="warn" role="alert"></p><p class="note">Um novo link cancela o anterior.</p><div class="row"><button type="button" class="btn" data-do="uninv">Cancelar convite</button><button type="button" class="btn${convOk(F.v)?'':' main'}" data-do="reinv">Gerar novo link</button></div>`,
 set:()=>head('Sócios e rateio')+fld('house','Nome da casa','maxlength="40" required')+'<div id="pp" class="f"></div>'+`<fieldset class="f"><legend>Regra de rateio</legend>${radios('mode',[['equal','Partes iguais'],['pct','Percentual']],F.v.mode)}</fieldset>`+foot()};
 const drawP=()=>{const v=F.v,t=v.mode==='pct';$('pp').innerHTML=v.ppl.map((k,i)=>`<div class="ps${t?' pct':''}">${fld('n'+k,'Sócio '+(i+1),'maxlength="24" placeholder="Nome"')}${t?fld('p'+k,'%','inputmode="decimal"'):''}<button type="button" class="ic" data-do="rmp" data-k="${k}" aria-label="Remover sócio ${i+1}" ${v.ppl.length<3?'disabled':''}>×</button></div>`).join('')+(IDS.some(k=>!K.includes(k)&&!v.ppl.includes(k))?'<div><button type="button" class="btn" data-do="addp">Adicionar sócio</button></div>':'')+K.filter(k=>!v.ppl.includes(k)&&used(k)).map(k=>`<div class="row"><span class="note">${esc(name(k))} fica fora das novas divisões. O histórico e o saldo continuam.</span><button type="button" class="btn" data-do="back" data-k="${k}">Reativar</button></div>`).join('')};
 function sub(){if(F.kind==='set')return drawP();const b=$('sb');if(!b)return;const v=F.v;if(F.kind==='note')return notePics();if(F.kind==='mem'){b.innerHTML=v.role==='zelador'?'':`<label class="f">Sócio correspondente<select id="f-partner_id" name="partner_id"><option value="">Nenhum</option>${A.map(k=>`<option value="${k}" ${k===v.partner_id?'selected':''}>${esc(name(k))}</option>`).join('')}</select></label>`;return}
@@ -178,7 +199,7 @@ const ERR={'42501':'Seu acesso não permite essa alteração.','23503':'Esse só
 const errT=e=>e?.show||ERR[e?.code]||'Não consegui salvar. Confira a internet e tente de novo.';
 const chk=({data,error})=>{if(error)throw error;return data};
 async function fn(body,f='acessos'){const{data,error}=await sb.functions.invoke(f,{body});if(error){let m;try{m=(await error.context.json()).error}catch{}throw{show:m||'Não consegui falar com o servidor. Tente de novo.'}}return data}
-const linkOf=(m,code)=>open('link','',{name:m.name,link:location.origin+location.pathname+'#convite='+code});
+const linkOf=(m,r)=>open('link','',{name:m.name,email:m.email||'',username:r.username,link:SITE()+'#convite='+r.code}),convOk=m=>m.email&&Date.parse(m.expires_at)>Date.now();
 /* gravou, mas a lista não veio: avisa, para ninguém lançar de novo */
 const fresh=t=>load(t).catch(()=>say('Salvo, mas a lista não atualizou. Confira a internet.',1));
 async function put(t,row){chk(await sb.from(t).upsert(row));await fresh(t)}
@@ -202,7 +223,7 @@ $('dlg').addEventListener('submit',async e=>{e.preventDefault();if(!F||busy||F.k
   /* um item por linha, todos na mesma gravação: ou entram todos, ou nenhum */
   const many=f.kind==='note'&&!f.id&&d.kind!=='etc'&&!d.photos.length?d.text.split('\n').map(x=>x.trim()).filter(Boolean):[];
   if(f.kind==='set'){chk(await sb.rpc('save_house',{p_house:d.house,p_mode:d.mode,p_pct:d.pct,p_people:d.people,p_known:f.known}));await fresh('house')}
-  else if(f.kind==='mem'){const r=await fn(d);await load('members').catch(()=>{});if(r.code){render();if(F===f)linkOf(d,r.code);return}}
+  else if(f.kind==='mem'){const r=await fn(d);await load('members').catch(()=>{});if(r.code){render();if(F===f)linkOf(d,r);return}}
   else if(many.length>1)await put('notes',many.map((text,i)=>({id:(f.ids??=[])[i]??=crypto.randomUUID(),...d,text,at:d.at+i})));
   else if(f.old)await edit(TB[f.kind],f.id,d,f.old);
   else{f.novo??=crypto.randomUUID();await put(TB[f.kind],{id:f.novo,...d})}
@@ -225,7 +246,7 @@ let tt;function toast(t,undo){const o=$('toast');o.textContent=t;if(undo){const 
 const TK=new Set;
 const each2=f=>Object.fromEntries(K.map(k=>['v'+k,f(k)]));
 const ACT={
- mon:b=>{ym=shift(+b.dataset.n);render()},hoje:()=>{ym=today().slice(0,7);render()},close,
+ mon:b=>{ym=shift(+b.dataset.n);render()},ir:b=>{ym=b.dataset.d;render()},hoje:()=>{ym=today().slice(0,7);render()},close,
  zoom(b){$('big').querySelector('img').src=b.dataset.src;$('big').showModal()},unzoom(){$('big').close()},
  rmpic(b){const i=+b.dataset.n;if(b.dataset.k==='old')F.v.photos=F.v.photos.filter((_,j)=>j!==i);else pics=pics.filter((_,j)=>j!==i);sub();live()},
  nofoto(){photo=null;$('ph').querySelector('img')?.remove();$('scan').textContent='Foto removida.'},
@@ -246,19 +267,22 @@ const ACT={
  async rec(){const{data}=await sb.storage.from('recibos').createSignedUrl(F.v.receipt,3600);if(data)ACT.zoom({dataset:{src:data.signedUrl}});else $('err').textContent='Não consegui abrir o recibo.'},
  mem(b){if(M.role!=='admin'||!ok())return;const m=MS.find(x=>x.user_id===b.dataset.id);open('mem',m?.user_id,{name:m?.name||'',role:m?.role||'zelador',partner_id:m?.partner_id||'',email:m&&CT[m.user_id]||'',active:m&&!m.active?'0':'1'})},
  conv(b){const m=INV.find(x=>x.username===b.dataset.id);if(m&&ok())open('conv','',{...m})},
- async reinv(){if(busy)return;const f=F;busy=true;try{const r=await fn({action:'invite_new',...f.v});await load('members').catch(()=>{});if(F===f)linkOf(f.v,r.code)}catch(e){if(F===f)$('err').textContent=errT(e)}finally{busy=false}},
+ async reinv(){if(busy)return;const f=F;busy=true;try{/* e-mail que a pessoa digitou pode estar errado: o novo link pede de novo */
+  const v={...f.v,email:f.v.email_self?'':f.v.email},r=await fn({action:'invite_new',...v});await load('members').catch(()=>{});if(F===f)linkOf(v,r)}catch(e){if(F===f)$('err').textContent=errT(e)}finally{busy=false}},
  async uninv(){if(busy)return;const f=F;busy=true;try{await fn({action:'invite_cancel',username:f.v.username});await load('members').catch(()=>{});if(F===f)close();toast('Convite cancelado.')}catch(e){if(F===f)$('err').textContent=errT(e)}finally{busy=false}},
+ async gmail(b){if(busy)return;const f=F;busy=true;b.disabled=true;$('err').textContent='';$('live').textContent='Enviando…';try{await fn({action:'guide_mail',...(f.id?{user_id:f.id}:{username:f.v.username})});if(F===f)$('live').textContent='E-mail enviado.'}catch(e){if(F===f){$('live').textContent='';$('err').textContent=errT(e)}}finally{busy=false;b.disabled=false}},
+ naoAviso(){localStorage.avisoNao=1;render()},
  async copy(){try{await navigator.clipboard.writeText(F.v.link);$('live').textContent='Link copiado.'}catch{$('live').textContent='Toque no link e segure para copiar.'}},
  async pon(b){b.disabled=true;let s;try{if(await Notification.requestPermission()!=='granted'){PU=Notification.permission==='denied'?'denied':'off';return render()}
    const g=await reg();s=await g.pushManager.getSubscription();if(s&&enc(s.options.applicationServerKey)!==CASA.push){await s.unsubscribe();s=null}s||=await g.pushManager.subscribe(pushOpt());await savePush(s);localStorage.avisos=M.user_id;PU='on';render()
   }catch{render();return toast('Não consegui ativar os avisos. Tente de novo.')}
   const t=await sb.functions.invoke('avisos',{body:{action:'test',endpoint:s.endpoint}}).catch(()=>({}));toast(t.data?.sent?'Avisos ativados. Enviei um teste agora.':'Avisos ativados, mas o teste não saiu.')},
- async poff(b){b.disabled=true;try{await pushOff();toast('Avisos desativados neste aparelho.')}catch{toast('Não consegui falar com o servidor, mas este aparelho não mostra mais avisos.')}PU='off';render()},
+ async poff(b){b.disabled=true;localStorage.avisoNao=1;try{await pushOff();toast('Avisos desativados neste aparelho.')}catch{toast('Não consegui falar com o servidor, mas este aparelho não mostra mais avisos.')}PU='off';render()},
  async drop(b){if(busy)return;const f=F;busy=true;b.disabled=true;try{await fn({action:'disconnect',user_id:f.id});$('live').textContent='Aparelhos desconectados.'}catch(e){if(F===f)$('err').textContent=errT(e)}finally{busy=false;b.disabled=false}},
  async sair(){await pushOff().catch(()=>{});await sb.auth.signOut({scope:'local'});location.hash='';location.reload()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b&&!b.disabled)ACT[b.dataset.do](b)});
 /* voltar com um formulário aberto fecha o formulário e fica na mesma tela */
-addEventListener('hashchange',()=>{if(M&&F){history.replaceState(null,'','#'+tab);return close()}if($('big').open)$('big').close();if(M)render();else gate();scrollTo(0,0)});
+addEventListener('hashchange',()=>{if(M&&F){history.replaceState(null,'','#'+tab);return close()}if($('big').open)$('big').close();if(location.hash==='#instalar'&&M)return location.reload();if(M)render();else gate();scrollTo(0,0)});
 $('view').addEventListener('toggle',e=>{if(e.target.open)localStorage.feitas=1;else delete localStorage.feitas},true);
 
 const raw={};
@@ -294,13 +318,35 @@ const WAIT='entrada',wait=()=>{try{const w=JSON.parse(localStorage[WAIT]);return
 const form=(html,go)=>{say('');$('nav').hidden=true;close();top_();$('view').innerHTML=`<form class="login" id="lg" novalidate>${html}<p class="warn" id="l-err" role="alert"></p><button class="btn main" id="l-go"></button></form>`;
  $('lg').addEventListener('submit',async e=>{e.preventDefault();const b=$('l-go');if(b.disabled)return;b.disabled=true;$('l-err').textContent='';try{await go()}catch(x){if(b.isConnected)$('l-err').textContent=x?.show||'Não consegui concluir. Tente de novo.'}finally{b.disabled=false}})};
 async function ask(w){const r=await login({action:'send',...w});w={...w,id:r.id,to:r.to||w.email,at:Date.now()};localStorage[WAIT]=JSON.stringify(w);codeForm(w)}
+/* instalar vem antes de entrar: no iPhone, o ícone não herda a entrada feita no Safari */
+let BIP=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();BIP=e;if($('g-inst'))$('g-inst').hidden=false});
+addEventListener('appinstalled',()=>{BIP=null;if($('g-inst')){$('g-inst').hidden=true;$('g-ok').textContent='Instalado. Agora abra pelo ícone na tela inicial.'}});
+const SHARE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>';
+function guia(o={}){let so=isAnd()?'and':'ios';say('');$('nav').hidden=true;close();top_();
+ const mail=o.email?`o e-mail ${esc(o.email)}`:'o seu e-mail',pinta=()=>{$('g-p').innerHTML=(so==='ios'?[
+  ['Abra esta página no Safari','Se ela abriu dentro de outro aplicativo, toque no ícone da bússola ou copie o link e cole no Safari.'],
+  [`Toque em Compartilhar ${SHARE}`,'Fica na barra do Safari. Se não aparecer, toque antes em •••.'],
+  ['Toque em Adicionar à Tela de Início','Talvez seja preciso rolar a lista ou tocar em Ver Mais. Se aparecer Abrir como app web, deixe ligado. Depois toque em Adicionar.']]:[
+  ['Abra esta página no Chrome','Se ela abriu dentro de outro aplicativo, toque no menu ⋮ e em Abrir no Chrome.'],
+  ['Toque no menu ⋮ do Chrome','Fica no canto superior direito.'],
+  ['Toque em Adicionar à tela inicial ou Instalar app','Depois confirme em Instalar.']]).concat([
+  ['Abra pelo ícone novo e entre',`Use ${mail}. Você recebe um código de 6 números, sem senha.`],
+  ['Toque em Ativar avisos e em Permitir',so==='ios'?'É assim que as notificações chegam. O iPhone precisa ter o iOS 16.4 ou mais novo.':'É assim que as notificações chegam.']]).map(([a,b])=>`<li><b>${a}</b><p>${b}</p></li>`).join('');$('g-inst').hidden=so!=='and'||!BIP};
+ $('view').innerHTML=`<div class="login guia"><h2>${o.name?`Olá, ${esc(o.name)}`:'Coloque na tela inicial'}</h2><p>${o.name?'Falta pouco. Coloque o aplicativo na tela inicial antes de entrar.':'Siga estes passos no celular antes de entrar.'}</p>${o.own?`<p class="any">Seu e-mail: ${esc(o.email)} <button type="button" class="btn" id="g-mail">Corrigir</button></p>`:''}<fieldset class="f"><legend>Seu celular</legend>${radios('so',[['ios','iPhone'],['and','Android']],so)}</fieldset><button type="button" class="btn main" id="g-inst" hidden>Instalar agora</button><p id="g-ok" class="note" role="status"></p><ol class="passos" id="g-p"></ol><button type="button" class="btn" id="g-skip">Entrar sem instalar</button></div>`;pinta();
+ $('view').querySelector('.chips').onchange=e=>{so=e.target.value;pinta()};
+ $('g-inst').onclick=async()=>{const p=BIP;BIP=null;$('g-inst').hidden=true;await p?.prompt()};
+ $('g-skip').onclick=()=>{if(o.c)return mailForm(o);location.href=SITE()};
+ if(o.own)$('g-mail').onclick=()=>guiaMail(o)}
+const guiaMail=o=>{form(`<h2>Olá, ${esc(o.name)}</h2><p>Informe o seu e-mail. É por ele que você entra no aplicativo, com um código e sem senha.</p>`+mailBox,async()=>guia({...o,...await login({action:'email',invite:o.c,email:mailVal()})}));$('l-go').textContent='Continuar'};
+const mailForm=i=>{form(`<h2>Olá, ${esc(i.name)}</h2><p>Você entra com um código enviado ao seu e-mail, sem senha.</p>`+(i.email?`<p>O código vai para ${esc(i.email)}.</p>`:mailBox),()=>ask({invite:i.c,...(i.email?{}:{email:mailVal()})}));$('l-go').textContent='Enviar código'};
 async function gate(msg){
+ if(location.hash==='#instalar'&&!msg&&!app())return guia();
  const c=location.hash.match(/^#convite=([0-9a-f-]{20,60})$/)?.[1],w=wait();
  if(w&&!msg&&(!c||c===w.invite))return codeForm(w);
  if(c&&!msg){say('Abrindo o convite…');$('nav').hidden=true;close();$('view').innerHTML='';let i;
   try{i=await login({action:'invite',invite:c})}catch(x){history.replaceState(null,'',location.pathname);return gate(x?.show||'Não consegui abrir o convite.')}
-  form(`<h2>Olá, ${esc(i.name)}</h2><p>Você entra com um código enviado ao seu e-mail, sem senha.</p>`+(i.email?`<p>O código vai para ${esc(i.email)}.</p>`:mailBox),()=>ask({invite:c,...(i.email?{}:{email:mailVal()})}));$('l-go').textContent='Enviar código';return}
- form(`<h2>Entrar</h2><p>Informe o seu e-mail. Vou enviar um código para você entrar.</p>`+mailBox,()=>ask({email:mailVal()}));$('l-go').textContent='Enviar código';$('l-err').textContent=msg||''}
+  i.c=c;return app()||!isIOS()&&!isAnd()?mailForm(i):i.email?guia(i):guiaMail(i)}
+ form(`<h2>Entrar</h2><p>Informe o seu e-mail. Vou enviar um código para você entrar.</p>`+mailBox,()=>ask({email:mailVal()}));$('l-go').textContent='Enviar código';$('l-err').textContent=msg||'';if(!app())$('lg').insertAdjacentHTML('beforeend','<a class="btn" href="#instalar">Como instalar no celular</a>')}
 const mailBox='<label class="f">Seu e-mail<input id="l-mail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120"></label>',mailVal=()=>{const e=$('l-mail').value.trim().toLowerCase();if(!isMail(e))throw{show:'Confira o e-mail.'};return e};
 function codeForm(w){
  form(`<h2>Digite o código</h2><p style="overflow-wrap:anywhere">${w.invite?`Enviei um código para ${esc(w.to)}.`:`Se ${esc(w.to)} estiver cadastrado, o código chega em instantes.`} Ele vale por 10 minutos. Se não chegar, confira o spam.</p><label class="f">Código de 6 números<input id="l-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" class="cod"></label>`,async()=>{
@@ -318,5 +364,5 @@ setInterval(()=>{if(M&&UNTIL&&Date.now()>Date.parse(UNTIL))sync()},6e4);
 /* saiu em outra aba: esta também sai */
 sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&M){M=null;setTimeout(()=>location.reload())}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});addEventListener('online',sync);
-(async()=>{top_();const{data,error}=await sb.auth.getSession();if(!data.session&&!error)return gate();try{if(error)throw error;await enter(data.session.user.id)}catch{say('Sem conexão.',1);addEventListener('online',()=>location.reload())}})();
+(async()=>{top_();if(location.hash==='#instalar'&&!app())return guia();const{data,error}=await sb.auth.getSession();if(!data.session&&!error)return gate();try{if(error)throw error;await enter(data.session.user.id)}catch{say('Sem conexão.',1);addEventListener('online',()=>location.reload())}})();
 }

@@ -54,6 +54,20 @@ async function target(b: Row): Promise<{ email: string; user: string | null; inv
   return i ? { email, user: null, invite: i.username } : null;
 }
 
+// Guarda o e-mail informado por quem abriu o convite. O que o administrador definiu não muda por aqui.
+async function setMail(b: Row) {
+  const i = await byLink(b.invite), email = mail(b.email);
+  if (i.email && !i.email_self) throw new Fail("O e-mail deste convite foi definido por quem administra o aplicativo.");
+  const taken = new Fail("Esse e-mail já é de outra pessoa. Use o seu.");
+  if (must(await admin.from("contacts").select("user_id").eq("email", email).maybeSingle())) throw taken;
+  must(await admin.from("invites").delete().eq("email", email).lt("expires_at", new Date().toISOString()).neq("username", i.username));
+  if (email !== i.email) must(await admin.from("login_codes").delete().eq("invite", i.username));
+  const { error } = await admin.from("invites").update({ email, email_self: true }).eq("code_hash", i.code_hash);
+  if (error?.code === "23505") throw taken;
+  if (error) throw new Error(error.message);
+  return { email: mask(email), own: true };
+}
+
 async function deliver(to: string, code: string) {
   const user = Deno.env.get("GMAIL_USER")?.trim(), pass = Deno.env.get("GMAIL_PASS")?.replace(/\s/g, "");
   if (!user || !pass) throw new Fail("O envio de e-mail ainda não foi configurado.", 503);
@@ -143,7 +157,8 @@ Deno.serve(async (req) => {
     if (raw.length > 5000) throw new Fail("Pedido inválido.", 413);
     let b: Row = {};
     try { b = Object(JSON.parse(raw)); } catch { /* pedido inválido abaixo */ }
-    if (b.action === "invite") { const i = await byLink(b.invite); return reply({ name: i.name, email: i.email ? mask(i.email) : null }); }
+    if (b.action === "invite") { const i = await byLink(b.invite); return reply({ name: i.name, email: i.email ? mask(i.email) : null, own: !!i.email_self }); }
+    if (b.action === "email") return reply(await setMail(b));
     if (b.action === "send") return reply(await send(b, req));
     if (b.action === "verify") return reply(await verify(b));
     throw new Fail("Pedido inválido.");

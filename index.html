@@ -2,37 +2,39 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob: data: https://ckpbuxnlfwishzwhyidk.supabase.co; connect-src https://ckpbuxnlfwishzwhyidk.supabase.co wss://ckpbuxnlfwishzwhyidk.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#0b7a8a">
+<meta name="theme-color" content="#12483f">
 <title>Casa da Lagoa</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icone-192.png">
-<link rel="apple-touch-icon" href="icone-192.png">
-<link rel="stylesheet" href="estilo.css?v=3">
+<link rel="icon" href="icone-192.png?v=2">
+<link rel="apple-touch-icon" href="icone-192.png?v=2">
+<link rel="stylesheet" href="estilo.css?v=4">
 </head>
 <body>
 <header>
-<svg viewBox="0 0 760 148" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
-<circle cx="592" cy="34" r="22" fill="#ffc53a"/>
-<path d="M0 104q95-14 190 0t190 0 190 0 190 0v44H0z" fill="#19a3ad"/>
-<path d="M0 120q95-12 190 0t190 0 190 0 190 0v28H0z" fill="#0b7a8a"/>
-<path d="M470 148q60-46 150-46t140 12v34z" fill="#f6dfa0"/><path d="M560 148q70-30 200-22v22z" fill="#e6c67c"/>
-<path d="M590 92v26M625 92v26M690 92v24" stroke="#8a4b2f" stroke-width="7"/>
-<path d="M580 52h122v44H580z" fill="#fff"/><path d="M668 52h34v44h-34z" fill="#cfe5e6"/>
-<path d="M566 56l75-38 75 38z" fill="#ff7a55"/><path d="M641 18l75 38h-34z" fill="#d95632"/>
-<path d="M594 64h22v18h-22z" fill="#19a3ad"/><path d="M632 62h22v34h-22z" fill="#0b7a8a"/><path d="M574 94h134v6H574z" fill="#8a4b2f"/>
-<path d="M738 122q-8-44 2-76" stroke="#8a4b2f" stroke-width="7" fill="none"/>
-<path d="M740 48q-26-22-44 2 24-10 44-2zM740 48q-14-30-36-28 22 6 36 28zM740 48q4-28 30-28-20 8-30 28zM740 48q24-10 34 12-14-14-34-12z" fill="#2c9b62"/>
+<svg id="cena" viewBox="0 0 1400 150" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+<circle class="sol" cx="1168" cy="82" r="34"/>
+<path class="serra2" d="M0 96q120-34 260-16t250-14 270 10 240-22 200 16 180-10v90H0z"/>
+<path class="serra" d="M0 118q160-26 330-10t320-8 300 8 220-12 230 6v48H0z"/>
+<path class="agua" d="M0 128h1400v22H0z"/>
+<path class="mato" d="M1328 130V92m8 38V80m9 50V96m9 34V74m10 56V88m10 42V98"/>
+<path class="taboa" d="M1336 80v13M1354 74v13M1374 98v11"/>
+<path class="viga" d="M1210 112v30M1238 112v30M1268 112v30M1296 112v30M1180 116v26"/>
+<path class="deque" d="M1168 108h140v7h-140z"/>
+<path class="parede" d="M1206 68h94v40h-94z"/><path class="lado" d="M1272 68h28v40h-28z"/>
+<path class="telha" d="M1194 70l28-32h62l28 32z"/>
+<path class="janela" d="M1214 77h16v15h-16zM1279 77h14v15h-14z"/><path class="porta" d="M1240 76h18v32h-18z"/>
+<path class="canoa" d="M1076 121h82q-7 15-21 15h-40q-14 0-21-15z"/>
 </svg>
-<h1 id="house">Casa da Lagoa</h1>
+<div id="lagoa"><p id="casa-n" hidden></p><h1 id="frase">Casa da Lagoa</h1><p id="sub"></p></div>
 </header>
 <div id="status" role="status">Carregando…</div>
 <main id="view"></main>
 <nav id="nav" hidden aria-label="Seções">
-<a href="#calendario"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>Calendário</a>
+<a href="#calendario"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>Calendário</a>
 <a href="#despesas"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Despesas</a>
 <a href="#acerto"><svg viewBox="0 0 24 24"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>Acerto</a>
 <a href="#notas"><svg viewBox="0 0 24 24"><path d="M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M4 20l1.5 1.5L8 19M12 6h8M12 13h8M12 20h8"/></svg>Notas</a>
@@ -43,6 +45,6 @@
 <div id="toast" role="status" hidden></div>
 <script src="config.js?v=2"></script>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

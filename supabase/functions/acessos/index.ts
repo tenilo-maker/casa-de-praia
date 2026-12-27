@@ -13,7 +13,7 @@ const cors = {
 class Fail extends Error { constructor(msg: string, public status = 400) { super(msg); } }
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
-const text = (v: unknown, max: number) => typeof v === "string" ? v.trim().slice(0, max) : "";
+const text = (v: unknown, max: number) => typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : "";
 const sha = async (s: string) =>
   [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -22,7 +22,7 @@ const hex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((x
 function email(v: unknown) {
   const e = text(v, 200).toLowerCase();
   if (!e) return null;
-  if (e.length > 120 || !/^[^@\s<>,;:"]+@[^@\s<>,;:"]+\.[^@\s<>,;:"]+$/.test(e)) throw new Fail("Confira o e-mail.");
+  if (e.length > 120 || !/^[a-z0-9._%+'-]+@([a-z0-9-]+\.)+[a-z0-9-]{2,}$/.test(e)) throw new Fail("Confira o e-mail.");
   return e;
 }
 const taken = (e: { code?: string } | null) => e?.code === "23505" ? new Fail("Esse e-mail já é de outra pessoa.") : new Fail("Não consegui salvar.", 500);
@@ -46,6 +46,7 @@ async function newInvite(b: Record<string, unknown>) {
   const { data: dup } = await admin.from("members").select("user_id").eq("username", username).maybeSingle();
   if (dup) throw new Fail("Essa pessoa já entrou.");
   if (mail) {
+    await admin.from("invites").delete().eq("email", mail).lt("expires_at", new Date().toISOString()).neq("username", username);
     const { data: c } = await admin.from("contacts").select("user_id").eq("email", mail).maybeSingle();
     if (c) throw new Fail("Esse e-mail já é de outra pessoa.");
   }
@@ -79,42 +80,32 @@ async function requireAdmin(req: Request) {
   return data.id as string;
 }
 
-async function update(b: Record<string, unknown>, me: string) {
-  const id = text(b.user_id, 40), n = name(b.name), mail = email(b.email);
-  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Fail("Acesso inválido.");
-  const self = id === me, r = self ? "admin" : role(b.role), active = self || b.active !== false;
-  const { data: old } = await admin.from("contacts").select("email").eq("user_id", id).maybeSingle();
-  if (!mail && old) throw new Fail("Informe o e-mail. Sem ele, a pessoa não consegue entrar de novo.");
-  if (mail && mail !== old?.email) {
-    const { error } = await admin.from("contacts").upsert({ user_id: id, email: mail });
-    if (error) throw taken(error);
-    await admin.from("login_codes").delete().eq("user_id", id);
-  }
-  // bloquear ou trocar o e-mail também derruba os aparelhos conectados
-  const drop = !self && (!active || (!!old && mail !== old.email));
-  const { data, error } = await admin.from("members").update({ name: n, role: r, active, partner_id: partner(b.partner_id, r) }).eq("user_id", id).select("user_id");
-  if (error) throw new Fail("Não consegui salvar.", 500);
-  if (!data.length) throw new Fail("Acesso não encontrado.", 404);
-  if (drop) await disconnect(id);
+// o banco grava tudo de uma vez e explica o que recusou
+async function rpc(f: string, args: Record<string, unknown>) {
+  const { error } = await admin.rpc(f, args);
+  if (error?.code === "P0001") throw new Fail(error.message);
+  if (error) { console.error(f, error.message); throw error.code === "23505" ? taken(error) : new Fail("Não consegui salvar.", 500); }
 }
-async function disconnect(id: string) {
-  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Fail("Acesso inválido.");
-  const { error } = await admin.from("members").update({ sessions_after: new Date().toISOString() }).eq("user_id", id);
-  if (error) throw new Fail("Não consegui desconectar os aparelhos.", 500);
-  await admin.from("push_subs").delete().eq("user_id", id);
+const uid = (v: unknown) => { const id = text(v, 40); if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) throw new Fail("Acesso inválido."); return id; };
+async function update(b: Record<string, unknown>, me: string) {
+  const id = uid(b.user_id), r = id === me ? "admin" : role(b.role);
+  await rpc("save_member", { p_me: me, p_id: id, p_name: name(b.name), p_role: r, p_active: b.active !== false, p_partner: partner(b.partner_id, r), p_email: email(b.email) });
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "Método inválido." }, 405);
   try {
-    const b = await req.json().catch(() => ({})) as Record<string, unknown>;
     const me = await requireAdmin(req);
+    const raw = await req.text();
+    if (raw.length > 5000) throw new Fail("Pedido inválido.", 413);
+    let b: Record<string, unknown> = {};
+    try { b = Object(JSON.parse(raw)); } catch { /* pedido inválido abaixo */ }
     if (b.action === "invite_new") return reply(await newInvite(b));
     if (b.action === "invite_list") return reply(await listInvites());
     if (b.action === "invite_cancel") await cancelInvite(b);
     else if (b.action === "update") await update(b, me);
-    else if (b.action === "disconnect") await disconnect(text(b.user_id, 40));
+    else if (b.action === "disconnect") await rpc("drop_devices", { p_id: uid(b.user_id) });
     else throw new Fail("Pedido inválido.");
     return reply({ ok: true });
   } catch (e) {

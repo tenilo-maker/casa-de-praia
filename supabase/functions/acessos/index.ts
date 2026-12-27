@@ -74,10 +74,31 @@ async function invite(b: Record<string, unknown>) {
   if (c.role === "admin") await closeSetup();
   return { username: c.username };
 }
-// Depois que existe quem administra, os códigos que criam administrador deixam de valer.
+// Depois que existe quem administra, o código de configuração deixa de valer.
 async function closeSetup() {
-  const a = await admin.from("setup").delete().neq("code_hash", ""), b = await admin.from("invites").delete().eq("role", "admin");
-  if (a.error || b.error) console.error("closeSetup", a.error?.message, b.error?.message);
+  const { error } = await admin.from("setup").delete().neq("code_hash", "");
+  if (error) console.error("closeSetup", error.message);
+}
+// Um convite por usuário: gerar outro cancela o anterior. O código só aparece aqui; no banco fica o hash.
+async function newInvite(b: Record<string, unknown>) {
+  const r = role(b.role), username = login(b.username), n = name(b.name);
+  const { data: dup } = await admin.from("members").select("user_id").eq("username", username).maybeSingle();
+  if (dup) throw new Fail("Esse usuário já existe.");
+  const code = [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, "0")).join("").replace(/(.{4})(?=.)/g, "$1-");
+  const { error } = await admin.from("invites").upsert({
+    username, name: n, role: r, partner_id: partner(b.partner_id, r), code_hash: await sha(code), expires_at: new Date(Date.now() + 30 * 864e5).toISOString(),
+  }, { onConflict: "username" });
+  if (error) { console.error("newInvite", error.message); throw new Fail("Não consegui criar o convite.", 500); }
+  return { code };
+}
+async function listInvites() {
+  const { data, error } = await admin.from("invites").select("username, name, role, partner_id, expires_at").order("name");
+  if (error) throw new Fail("Não consegui ler os convites.", 500);
+  return { invites: data };
+}
+async function cancelInvite(b: Record<string, unknown>) {
+  const { error } = await admin.from("invites").delete().eq("username", login(b.username));
+  if (error) throw new Fail("Não consegui cancelar o convite.", 500);
 }
 
 async function requireAdmin(req: Request) {
@@ -111,7 +132,9 @@ Deno.serve(async (req) => {
     if (b.action === "setup") { await setup(b); return reply({ ok: true }); }
     if (b.action === "invite") return reply(await invite(b));
     const me = await requireAdmin(req);
-    if (b.action === "create") await create(b, role(b.role));
+    if (b.action === "invite_new") return reply(await newInvite(b));
+    if (b.action === "invite_list") return reply(await listInvites());
+    if (b.action === "invite_cancel") await cancelInvite(b);
     else if (b.action === "update") await update(b, me);
     else throw new Fail("Pedido inválido.");
     return reply({ ok: true });

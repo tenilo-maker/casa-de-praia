@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob: data: https://ckpbuxnlfwishzwhyidk.supabase.co; connect-src https://ckpbuxnlfwishzwhyidk.supabase.co wss://ckpbuxnlfwishzwhyidk.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b7a8a">
+<title>Casa de praia</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header>
+<svg viewBox="0 0 760 148" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+<circle cx="592" cy="34" r="22" fill="#ffc53a"/>
+<path d="M0 104q95-14 190 0t190 0 190 0 190 0v44H0z" fill="#19a3ad"/>
+<path d="M0 120q95-12 190 0t190 0 190 0 190 0v28H0z" fill="#0b7a8a"/>
+<path d="M470 148q60-46 150-46t140 12v34z" fill="#f6dfa0"/><path d="M560 148q70-30 200-22v22z" fill="#e6c67c"/>
+<path d="M590 92v26M625 92v26M690 92v24" stroke="#8a4b2f" stroke-width="7"/>
+<path d="M580 52h122v44H580z" fill="#fff"/><path d="M668 52h34v44h-34z" fill="#cfe5e6"/>
+<path d="M566 56l75-38 75 38z" fill="#ff7a55"/><path d="M641 18l75 38h-34z" fill="#d95632"/>
+<path d="M594 64h22v18h-22z" fill="#19a3ad"/><path d="M632 62h22v34h-22z" fill="#0b7a8a"/><path d="M574 94h134v6H574z" fill="#8a4b2f"/>
+<path d="M738 122q-8-44 2-76" stroke="#8a4b2f" stroke-width="7" fill="none"/>
+<path d="M740 48q-26-22-44 2 24-10 44-2zM740 48q-14-30-36-28 22 6 36 28zM740 48q4-28 30-28-20 8-30 28zM740 48q24-10 34 12-14-14-34-12z" fill="#2c9b62"/>
+</svg>
+<h1 id="house">Casa de praia</h1>
+</header>
+<div id="status" role="status">Carregando…</div>
+<main id="view"></main>
+<nav id="nav" hidden aria-label="Seções">
+<a href="#calendario"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>Calendário</a>
+<a href="#despesas"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Despesas</a>
+<a href="#acerto"><svg viewBox="0 0 24 24"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>Acerto</a>
+<a href="#notas"><svg viewBox="0 0 24 24"><path d="M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M4 20l1.5 1.5L8 19M12 6h8M12 13h8M12 20h8"/></svg>Notas</a>
+<a href="#casa"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M6 9v11h12V9M10 20v-6h4v6"/></svg><span id="casa-l">Casa</span></a>
+</nav>
+<dialog id="dlg" aria-labelledby="dt"></dialog>
+<dialog id="big" aria-label="Foto"><img alt="Foto ampliada"><button type="button" class="btn" data-do="unzoom">Fechar</button></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

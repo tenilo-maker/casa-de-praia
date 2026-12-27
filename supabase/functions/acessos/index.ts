@@ -1,0 +1,99 @@
+// Cria e gerencia acessos. Cada chamada confere aqui dentro quem está pedindo.
+import { createClient } from "npm:@supabase/supabase-js@2.110.0";
+
+const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+class Fail extends Error { constructor(msg: string, public status = 400) { super(msg); } }
+const reply = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const emailOf = (u: string) => `${u}@casa.example`;
+const text = (v: unknown, max: number) => typeof v === "string" ? v.trim().slice(0, max) : "";
+const sha = async (s: string) =>
+  [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+function login(v: unknown) {
+  const u = text(v, 40).toLowerCase();
+  if (!/^[a-z0-9._-]{3,30}$/.test(u)) throw new Fail("O usuário precisa ter de 3 a 30 letras, números, ponto, hífen ou sublinhado, sem espaços nem acentos.");
+  return u;
+}
+function password(v: unknown) {
+  if (typeof v !== "string" || v.length < 8 || v.length > 72) throw new Fail("A senha precisa ter de 8 a 72 caracteres.");
+  return v;
+}
+function name(v: unknown) {
+  const n = text(v, 40);
+  if (!n) throw new Fail("Informe o nome.");
+  return n;
+}
+function role(v: unknown) {
+  if (v !== "admin" && v !== "socio" && v !== "zelador") throw new Fail("Perfil inválido.");
+  return v;
+}
+const partner = (v: unknown, r: string) => r !== "zelador" && typeof v === "string" && /^[a-l]$/.test(v) ? v : null;
+
+async function create(b: Record<string, unknown>, r: string) {
+  const username = login(b.username), pass = password(b.password), n = name(b.name);
+  const { data: dup } = await admin.from("members").select("user_id").eq("username", username).maybeSingle();
+  if (dup) throw new Fail("Esse usuário já existe.");
+  const { data, error } = await admin.auth.admin.createUser({ email: emailOf(username), password: pass, email_confirm: true });
+  if (error || !data.user) { console.error("createUser", error?.message); throw new Fail(error?.code === "weak_password" ? "Senha fraca. Escolha outra." : "Não consegui criar o acesso.", 500); }
+  const { error: e2 } = await admin.from("members").insert({ user_id: data.user.id, username, name: n, role: r, partner_id: partner(b.partner_id, r) });
+  if (e2) { console.error("members", e2.message); await admin.auth.admin.deleteUser(data.user.id); throw new Fail("Não consegui criar o acesso.", 500); }
+}
+
+async function setup(b: Record<string, unknown>) {
+  // valida antes de gastar o código, que só serve uma vez
+  login(b.username); password(b.password); name(b.name);
+  const hash = await sha(text(b.code, 100));
+  const { data, error } = await admin.from("setup").delete().eq("code_hash", hash).select();
+  if (error) throw new Fail("Não consegui conferir o código.", 500);
+  if (!data?.length) throw new Fail("Código inválido ou já usado.", 403);
+  try { await create(b, "admin"); } catch (e) { await admin.from("setup").insert({ code_hash: hash }); throw e; }
+}
+
+async function requireAdmin(req: Request) {
+  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const { data } = jwt ? await admin.auth.getUser(jwt) : { data: { user: null } };
+  if (!data.user) throw new Fail("Entre de novo.", 401);
+  const { data: m } = await admin.from("members").select("role, active").eq("user_id", data.user.id).maybeSingle();
+  if (!m?.active || m.role !== "admin") throw new Fail("Só quem administra pode mudar acessos.", 403);
+  return data.user.id;
+}
+
+async function update(b: Record<string, unknown>, me: string) {
+  const id = text(b.user_id, 40), n = name(b.name);
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Fail("Acesso inválido.");
+  const self = id === me, r = self ? "admin" : role(b.role), active = self || b.active !== false;
+  const pass = b.password ? password(b.password) : null;
+  const { data, error } = await admin.from("members").update({ name: n, role: r, active, partner_id: partner(b.partner_id, r) }).eq("user_id", id).select("user_id");
+  if (error) throw new Fail("Não consegui salvar.", 500);
+  if (!data.length) throw new Fail("Acesso não encontrado.", 404);
+  if (pass) {
+    const { error: e } = await admin.auth.admin.updateUserById(id, { password: pass });
+    if (e) throw new Fail("Os dados foram salvos, mas não consegui trocar a senha.", 500);
+  }
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply({ error: "Método inválido." }, 405);
+  try {
+    const b = await req.json().catch(() => ({})) as Record<string, unknown>;
+    if (b.action === "setup") { await setup(b); return reply({ ok: true }); }
+    const me = await requireAdmin(req);
+    if (b.action === "create") await create(b, role(b.role));
+    else if (b.action === "update") await update(b, me);
+    else throw new Fail("Pedido inválido.");
+    return reply({ ok: true });
+  } catch (e) {
+    if (e instanceof Fail) return reply({ error: e.message }, e.status);
+    console.error(e);
+    return reply({ error: "Algo falhou. Tente de novo." }, 500);
+  }
+});

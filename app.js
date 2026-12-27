@@ -16,7 +16,7 @@ const br=s=>s.slice(8)+'/'+s.slice(5,7);
 const brl4=s=>br(s)+'/'+s.slice(0,4);
 const MES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const CAT=['Condomínio','Energia','Água','Internet','Limpeza','Manutenção','Impostos e taxas','Móveis e utensílios','Mercado','Outros'];
-const DEF={house:'Casa de praia',people:['a','b','c'].map((id,i)=>({id,name:'Sócio '+(i+1)})),mode:'equal',pct:{a:33.34,b:33.33,c:33.33}};
+const DEF={house:'Casa da Lagoa',people:['a','b','c'].map((id,i)=>({id,name:'Sócio '+(i+1)})),mode:'equal',pct:{a:33.34,b:33.33,c:33.33}};
 
 const sb=supabase.createClient(CASA.url,CASA.key),TB={res:'reservations',exp:'expenses',pay:'payments',note:'notes'};
 let M=null,MS=[],URLS=new Map(),S=DEF,R=[],E=[],P=[],N=[],ready={},F=null,photo=null,pics=[],prep=0,busy=false;
@@ -219,18 +219,21 @@ const TABLES=()=>socio()?['house','reservations','expenses','payments','notes','
 async function sync(){if(!M)return;const slow=setTimeout(()=>say('A conexão está demorando. O que aparece pode estar desatualizado.'),10000);
  try{const{data,error}=await sb.from('members').select('*').eq('user_id',M.user_id).maybeSingle();if(error)throw error;if(!data?.active){M=null;await sb.auth.signOut({scope:'local'});return gate('Seu acesso está bloqueado. Fale com quem administra o aplicativo.')}
   if(data.role!==M.role)return location.reload();M=data;await Promise.all(TABLES().map(load));say('')}catch{say('Sem conexão com os dados. Vou tentar de novo quando você voltar ao aplicativo.')}finally{clearTimeout(slow)}}
-const mail=u=>u.trim().toLowerCase()+'@casa.example';
+const user=u=>u.normalize('NFD').replace(/[\u0300-\u036f\s]/g,'').toLowerCase(),mail=u=>user(u)+'@casa.example';
 async function invite(code){say('Abrindo o convite…');$('nav').hidden=true;close();$('view').innerHTML='';let c;
  try{c=await fn({action:'invite',code})}catch(x){history.replaceState(null,'',location.pathname);return gate(x?.show)}
- say('');$('view').innerHTML=`<form class="login" id="lg" novalidate><h2>Olá, ${esc(c.name)}</h2><p>Escolha uma senha só sua. Nas próximas vezes, entre com ela e com o seu usuário.</p><label class="f">Seu usuário<input id="l-user" autocomplete="username" readonly value="${esc(c.username)}"></label>${['Senha (mínimo de 8 caracteres)','Repita a senha'].map((l,i)=>`<label class="f">${l}<input id="l-p${i}" type="password" autocomplete="new-password" maxlength="72"></label>`).join('')}<p class="warn" id="l-err" role="alert"></p><button class="btn main" id="l-go">Criar senha e entrar</button></form>`;
+ say('');first(c,{code})}
+// Primeiro acesso, por convite (code) ou por senha inicial (username e initial): a conta só nasce com a senha nova.
+function first(c,key){$('view').innerHTML=`<form class="login" id="lg" novalidate><h2>Olá, ${esc(c.name)}</h2><p>Escolha uma senha só sua. Nas próximas vezes, entre com ela e com o seu usuário.</p><label class="f">Seu usuário<input id="l-user" autocomplete="username" readonly value="${esc(c.username)}"></label>${['Senha (mínimo de 8 caracteres)','Repita a senha'].map((l,i)=>`<label class="f">${l}<input id="l-p${i}" type="password" autocomplete="new-password" maxlength="72"></label>`).join('')}<p class="warn" id="l-err" role="alert"></p><button class="btn main" id="l-go">Criar senha e entrar</button></form>`;
  $('lg').addEventListener('submit',async e=>{e.preventDefault();const er=t=>$('l-err').textContent=t,p=$('l-p0').value,b=$('l-go');if(p.length<8)return er('A senha precisa ter pelo menos 8 caracteres.');if(p!==$('l-p1').value)return er('As senhas não são iguais.');b.disabled=true;er('');
-  try{await fn({action:'invite',code,password:p});history.replaceState(null,'',location.pathname);const{data,error}=await sb.auth.signInWithPassword({email:mail(c.username),password:p});if(error)return gate('Sua senha foi criada. Entre com ela e com o usuário '+c.username+'.');await enter(data.user.id)
+  try{await fn({action:'invite',...key,password:p});history.replaceState(null,'',location.pathname);const{data,error}=await sb.auth.signInWithPassword({email:mail(c.username),password:p});if(error)return gate('Sua senha foi criada. Entre com ela e com o usuário '+c.username+'.');await enter(data.user.id)
   }catch(x){er(x?.show||'Não consegui criar a senha. Tente de novo.')}finally{b.disabled=false}})}
 function gate(msg){const c=location.hash.match(/^#convite=([0-9a-f-]{20,60})$/);if(c&&!msg)return invite(c[1]);say('');$('nav').hidden=true;close();const s=location.hash==='#configurar';
  $('view').innerHTML=`<form class="login" id="lg" novalidate><h2>${s?'Primeiro acesso':'Entrar'}</h2>${s?'<label class="f">Código de configuração<input id="l-code" autocomplete="off" autocapitalize="none" spellcheck="false"></label><label class="f">Seu nome<input id="l-name" autocomplete="name" maxlength="40"></label>':''}<label class="f">Usuário<input id="l-user" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30"></label><label class="f">Senha${s?' (mínimo de 8 caracteres)':''}<input id="l-pass" type="password" autocomplete="${s?'new':'current'}-password" maxlength="72"></label><p class="warn" id="l-err" role="alert"></p><button class="btn main" id="l-go">${s?'Criar meu acesso':'Entrar'}</button>${s?'':'<p class="note">Esqueceu a senha? Peça uma nova a quem administra o aplicativo.</p>'}</form>`;
  $('l-err').textContent=msg||'';
  $('lg').addEventListener('submit',async e=>{e.preventDefault();const er=t=>$('l-err').textContent=t,u=$('l-user').value,p=$('l-pass').value,b=$('l-go');if(!u.trim()||!p)return er('Informe usuário e senha.');b.disabled=true;er('');
-  try{if(s){await fn({action:'setup',code:$('l-code').value.trim(),name:$('l-name').value,username:u,password:p});history.replaceState(null,'',location.pathname)}
+  try{if(!s&&p.length<8){const key={username:user(u),initial:p};let c;try{c=await fn({action:'invite',...key})}catch(x){throw/servidor/.test(x?.show)?x:{show:'Usuário ou senha incorretos.'}}return first(c,key)}
+   if(s){await fn({action:'setup',code:$('l-code').value.trim(),name:$('l-name').value,username:u,password:p});history.replaceState(null,'',location.pathname)}
    const{data,error}=await sb.auth.signInWithPassword({email:mail(u),password:p});if(error)throw{show:error.status===429?'Muitas tentativas. Espere alguns minutos.':error.code==='invalid_credentials'||error.status===400?'Usuário ou senha incorretos.':'Não consegui entrar. Confira a internet e tente de novo.'};await enter(data.user.id)
   }catch(x){er(x?.show||'Não consegui entrar. Tente de novo.')}finally{b.disabled=false}})}
 async function enter(id){const{data,error}=await sb.from('members').select('*').eq('user_id',id).maybeSingle();if(error)throw error;

@@ -1,4 +1,4 @@
-# Casa de praia
+# Casa da Lagoa
 
 Aplicativo web para os sócios de uma casa: calendário de reservas, despesas com rateio, acerto de contas e bloco de notas.
 

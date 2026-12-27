@@ -58,9 +58,10 @@ async function setup(b: Record<string, unknown>) {
   await closeSetup();
 }
 
-// Convite: a pessoa abre um link com código de uso único e escolhe a própria senha.
+// Convite: a pessoa abre um link com código de uso único, ou entra com usuário e senha inicial, e escolhe a própria senha.
+// Enquanto ela não escolhe, a conta não existe: a senha inicial não dá acesso a nenhum dado.
 async function invite(b: Record<string, unknown>) {
-  const hash = await sha(text(b.code, 100));
+  const hash = await sha(b.initial === undefined ? text(b.code, 100) : `inicial:${login(b.username)}:${text(b.initial, 72)}`);
   const { data: c, error } = await admin.from("invites").select("*").eq("code_hash", hash).gt("expires_at", new Date().toISOString()).maybeSingle();
   if (error) throw new Fail("Não consegui conferir o convite.", 500);
   if (!c) throw new Fail("Este convite já foi usado ou venceu. Peça outro a quem administra o aplicativo.", 403);

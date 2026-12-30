@@ -51,13 +51,16 @@ function messages(table: string, op: string, rows: Row[], name: (id: string) => 
     }));
   }
   if (table === "expenses" && op === "INSERT") {
+    // várias de uma vez só acontecem no reembolso: um aviso só, com o total
+    if (rows.length > 1) return [{ title: `Reembolso ao zelador: ${rows.length} notas`, body: `${brl(rows.reduce((s, r) => s + r.cents, 0))}, pago por ${name(rows[0].paid)}`, url: "#despesas" }];
     return rows.map((r) => ({ title: "Nova despesa", body: cut(`${r.desc}: ${brl(r.cents)}, paga por ${name(r.paid)}`), url: "#despesas" }));
   }
   if (table === "notes" && op === "INSERT") {
-    return ([["buy", "Para comprar"], ["fix", "Para arrumar"]] as const).flatMap(([k, t]) => {
+    const m = rows.filter((r) => r.kind === "rmb").map((r) => ({ title: "Reembolso pedido", body: cut(`${r.author ? r.author + ": " : ""}${r.text}, ${brl(r.cents)}`), url: "#notas" }));
+    return m.concat(([["buy", "Para comprar"], ["fix", "Para arrumar"]] as const).flatMap(([k, t]) => {
       const l = rows.filter((r) => r.kind === k).map((r) => String(r.text));
       return l.length ? [{ title: l.length > 1 ? `${t}: ${l.length} itens` : t, body: cut(l.join(", ")), url: "#notas" }] : [];
-    });
+    }));
   }
   return [];
 }
@@ -129,8 +132,8 @@ async function mailAll(b: Row, name: (id: string) => string) {
 }
 
 async function fromDatabase(b: Row, vapid: Keys) {
-  // despesa nunca vai para o zelador; quem lançou não recebe o próprio aviso
-  const roles = b.table === "expenses" ? ["admin", "socio"] : ["admin", "socio", "zelador"];
+  // despesa e pedido de reembolso nunca vão para o zelador; quem lançou não recebe o próprio aviso
+  const roles = b.table === "expenses" || (b.table === "notes" && (b.rows ?? []).some((r: Row) => r.kind === "rmb")) ? ["admin", "socio"] : ["admin", "socio", "zelador"];
   const [mem, par] = await Promise.all([
     admin.from("members").select("user_id").eq("active", true).in("role", roles),
     admin.from("partners").select("id, name"),

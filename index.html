@@ -6,31 +6,16 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob: data: https://ckpbuxnlfwishzwhyidk.supabase.co; connect-src https://ckpbuxnlfwishzwhyidk.supabase.co wss://ckpbuxnlfwishzwhyidk.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#12483f">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#121516" media="(prefers-color-scheme:dark)">
 <title>Casa da Lagoa</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icone-192.png?v=2">
-<link rel="apple-touch-icon" href="icone-192.png?v=2">
-<link rel="stylesheet" href="estilo.css?v=6">
+<link rel="icon" href="icone-192.png?v=3">
+<link rel="apple-touch-icon" href="icone-192.png?v=3">
+<link rel="stylesheet" href="estilo.css?v=7">
 </head>
 <body>
-<header>
-<svg id="cena" viewBox="0 0 1400 150" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
-<circle class="sol" cx="1168" cy="82" r="34"/>
-<path class="serra2" d="M0 96q120-34 260-16t250-14 270 10 240-22 200 16 180-10v90H0z"/>
-<path class="serra" d="M0 118q160-26 330-10t320-8 300 8 220-12 230 6v48H0z"/>
-<path class="agua" d="M0 128h1400v22H0z"/>
-<path class="mato" d="M1328 130V92m8 38V80m9 50V96m9 34V74m10 56V88m10 42V98"/>
-<path class="taboa" d="M1336 80v13M1354 74v13M1374 98v11"/>
-<path class="viga" d="M1210 112v30M1238 112v30M1268 112v30M1296 112v30M1180 116v26"/>
-<path class="deque" d="M1168 108h140v7h-140z"/>
-<path class="parede" d="M1206 68h94v40h-94z"/><path class="lado" d="M1272 68h28v40h-28z"/>
-<path class="telha" d="M1194 70l28-32h62l28 32z"/>
-<path class="janela" d="M1214 77h16v15h-16zM1279 77h14v15h-14z"/><path class="porta" d="M1240 76h18v32h-18z"/>
-<path class="canoa" d="M1076 121h82q-7 15-21 15h-40q-14 0-21-15z"/>
-</svg>
-<div id="lagoa"><p id="casa-n" hidden></p><h1 id="frase">Casa da Lagoa</h1><p id="sub"></p></div>
-</header>
+<header><div id="topo"><h1 id="titulo">Casa da Lagoa</h1><div id="acao"></div></div></header>
 <div id="status" role="status">Carregando…</div>
 <main id="view"></main>
 <nav id="nav" hidden aria-label="Seções">
@@ -45,6 +30,6 @@
 <div id="toast" role="status" hidden></div>
 <script src="config.js?v=2"></script>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

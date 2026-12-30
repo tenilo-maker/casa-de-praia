@@ -24,7 +24,7 @@ const DEF={house:'Casa da Lagoa',people:['a','b','c'].map((id,i)=>({id,name:'Só
 
 const sb=supabase.createClient(CASA.url,CASA.key),TB={res:'reservations',exp:'expenses',pay:'payments',note:'notes'};
 let M=null,MS=[],INV=[],INVOK=true,CT={},UNTIL='',URLS=new Map(),S=DEF,R=[],E=[],P=[],N=[],ready={},F=null,photo=null,pics=[],prep=0,busy=false;
-let tab='calendario',ym=today().slice(0,7);
+let FOTO={},tab='calendario',ym=today().slice(0,7);
 const eu=()=>A.includes(M?.partner_id)?M.partner_id:'',socio=()=>M?.role==='admin'||M?.role==='socio';
 const name=k=>S.people.find(p=>p.id===k)?.name||'Sócio';
 const used=k=>R.some(r=>r.who===k)||P.some(p=>p.from===k||p.to===k)||E.some(e=>e.paid===k||e.split[k])||[...MS,...INV].some(m=>m.partner_id===k);
@@ -70,6 +70,8 @@ const graf=()=>{if(!ready.e||!E.length)return'';const at=(m,n)=>{const[y,k]=m.sp
 /* a ação principal de cada tela fica na barra do topo */
 const ACAO={calendario:['new','Reservar'],despesas:['exp','Lançar'],notas:['note','Anotar']},act=()=>{const x=ACAO[tab];return x&&(tab!=='calendario'||socio())?`<div class="act"><button class="btn main" data-do="${x[0]}" ${ok()?'':'disabled'}>${x[1]}</button></div>`:''};
 const emDias=n=>n===1?'amanhã':`em ${n} dias`;
+/* foto opcional; sem ela, a tela começa pelo calendário */
+const fotoCasa=()=>S.foto&&FOTO.id===S.foto?`<img class="foto" src="${esc(FOTO.url)}" alt="Foto da casa">`:'';
 /* quem está na casa e quem vem depois, em uma linha */
 const agora=()=>{if(!ready.r||!ready.s)return'Carregando…';const t=today(),on=R.filter(r=>r.from<=t&&t<r.to),nx=R.filter(r=>r.from>t).sort((a,b)=>a.from<b.from?-1:1)[0],who=[...new Set(on.map(r=>name(r.who)))],ate=on.map(r=>r.to).sort().at(-1);
  return`Hoje: ${on.length?`${who.join(' e ')}, até ${wd(ate)}, ${br(ate)}`:'casa livre'}.${nx?` Próxima chegada: ${name(nx.who)}, ${wd(nx.from)}, ${br(nx.from)} (${emDias(dn(nx.from)-dn(t))}).`:''}`};
@@ -87,7 +89,7 @@ calendario(){
   w+=`<div class="wk" style="height:${Math.max(62,31+lanes.length*32)}px">${d}${bars}</div>`}
  const hs=Object.keys(H).filter(q=>q.startsWith(ym)).map(q=>+q.slice(8)+' '+H[q]).join(', ');
  const nx=R.filter(r=>r.to>=t).sort((a,b)=>a.from<b.from?-1:1),yr=String(y),n=Object.fromEntries(K.map(k=>[k,R.filter(r=>r.who===k).reduce((s,r)=>s+Math.max(0,Math.min(dn(r.to),dn(y+1+'-01-01'))-Math.max(dn(r.from),dn(yr+'-01-01'))),0)]));
- return`${pushNow()}<section class="cal"><p id="hoje">${esc(agora())}</p>${troca()}<div class="grade"><div class="wd">${['dom','seg','ter','qua','qui','sex','sáb'].map(d=>`<span>${d}</span>`).join('')}</div>${w}</div>
+ return`${fotoCasa()}${pushNow()}<section class="cal"><p id="hoje">${esc(agora())}</p>${troca()}<div class="grade"><div class="wd">${['dom','seg','ter','qua','qui','sex','sáb'].map(d=>`<span>${d}</span>`).join('')}</div>${w}</div>
  ${hs?`<p class="muted">Feriados: ${hs}.</p>`:''}</section>
  <div class="cols"><section><h2>Próximas reservas</h2>${nx.length?'<div class="list">'+nx.map(resItem).join('')+'</div>':vaz('r','Nenhuma reserva futura.'+(so?' Toque no dia de chegada para fazer a primeira.':''))}</section>
  ${so?`<section><h2>Noites reservadas em ${y}</h2><table class="tab"><tbody>${K.filter(k=>A.includes(k)||n[k]).map(k=>`<tr><th scope="row"><span class="p p${k}"></span>${esc(name(k))}</th><td>${n[k]}</td></tr>`).join('')}</tbody></table></section>`:''}</div>`},
@@ -110,6 +112,7 @@ casa(){const conta=`<section><h2>Sua conta</h2><div class="cartao">${CT[M.user_i
  const quem=(m,v)=>`<span><b>${esc(m.name)}</b><span class="muted">${roleOf(m)}</span></span><span class="v">${v}</span>`;
  return`<div class="cols"><section><div class="row"><h2>Sócios e rateio</h2><button class="btn" data-do="set" ${ok()?'':'disabled'}>Editar</button></div><div class="list">${A.map(k=>`<div class="item"><span><b>${esc(name(k))}</b></span><span class="v">${S.mode==='pct'?(+S.pct[k]||0).toLocaleString('pt-BR')+'%':'1/'+A.length}</span></div>`).join('')}</div><p class="muted">${S.mode==='pct'?'Cada um tem um percentual.':'Partes iguais.'} Mudar os sócios ou a regra vale só para novas despesas.</p></section>
  <section><div class="row"><h2>Acessos</h2>${M.role==='admin'?`<button class="btn" data-do="mem" ${ok()?'':'disabled'}>Convidar</button>`:''}</div>${resumo?`<p class="muted">${resumo}</p>`:''}<div class="list">${MS.map(m=>M.role==='admin'?`<button class="item" data-do="mem" data-id="${esc(m.user_id)}">${quem(m,ent(m))}</button>`:`<div class="item">${quem(m,ent(m))}</div>`).join('')}${INV.map(m=>`<button class="item" data-do="conv" data-id="${esc(m.username)}">${quem(m,falta(m))}</button>`).join('')}</div><p class="muted">O zelador vê o calendário, as listas de comprar e arrumar e os reembolsos. Despesas, acerto e outras anotações ficam só para os sócios.</p></section>
+ ${adm?`<section><h2>Foto da casa</h2>${fotoCasa()}<p class="muted">${S.foto?'Aparece no topo do calendário, só para quem entrou.':'Opcional. Aparece no topo do calendário, só para quem entrou.'}</p><div class="row ini"><button class="btn" data-do="foto" ${ok()?'':'disabled'}>${S.foto?'Trocar foto':'Escolher foto'}</button>${S.foto?`<button class="btn" data-do="semfoto" ${ok()?'':'disabled'}>Remover</button>`:''}</div></section>`:''}
  ${aviso}${conta}
  <section><h2>Como reservar</h2><p>A reserva vai do dia de chegada ao dia de saída. Um sócio pode chegar no mesmo dia em que outro sai. Se as datas baterem, o aplicativo avisa, e vocês decidem.</p></section></div>`}};
 /* avisos no celular */
@@ -241,6 +244,15 @@ $('dlg').addEventListener('submit',async e=>{e.preventDefault();if(!F||busy||['l
  finally{busy=false;if($('save')){$('save').disabled=false;$('save').textContent=F?.kind==='ree'?'Confirmar':'Salvar'}}});
 
 /* foto do recibo */
+$('view').addEventListener('error',e=>{if(e.target.className==='foto')e.target.hidden=true},true);
+/* o campo fica fora da tela: abrir a câmera pode redesenhar a página e perder a escolha */
+const ARQ=document.createElement('input');ARQ.type='file';ARQ.accept='image/*';ARQ.id='c-foto';
+ARQ.addEventListener('change',async()=>{const file=ARQ.files[0];if(!file||busy)return;busy=true;toast('Enviando a foto…');let b;
+ try{try{b=await shrink(file)}catch{throw{show:'Não consegui abrir essa imagem. Tente uma foto JPG ou PNG.'}}
+  const id=await up('casa',b);chk(await sb.rpc('set_house_photo',{p_photo:id}));await fresh('house');toast('Foto salva.');
+  /* apaga as anteriores; se falhar, sobra só um arquivo sem uso */
+  try{const{data}=await sb.storage.from('casa').list(),v=(data||[]).map(x=>x.name).filter(x=>x!==id);if(v.length)await sb.storage.from('casa').remove(v)}catch{}
+ }catch(x){toast(errT(x))}finally{busy=false;ARQ.value=''}});
 async function shrink(file){const u=URL.createObjectURL(file);try{const i=new Image;i.src=u;await i.decode();const s=Math.min(1,1800/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*s);c.height=Math.round(i.naturalHeight*s);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0,c.width,c.height);return await new Promise((r,j)=>c.toBlob(b=>b?r(b):j(),'image/jpeg',.85))}finally{URL.revokeObjectURL(u)}}
 $('dlg').addEventListener('change',async e=>{if(e.target.id!=='f-foto')return;const file=e.target.files[0],f=F;if(!file)return;prep++;try{const say=t=>{if(F===f&&$('scan'))$('scan').textContent=t};
  let b;try{b=await shrink(file)}catch{return say('Não consegui abrir essa imagem. Tente uma foto JPG ou PNG.')}
@@ -261,6 +273,7 @@ const ACT={
  nofoto(){photo=null;$('ph').querySelector('img')?.remove();$('scan').textContent='Foto removida.'},
  new(b){if(!ok()||!socio())return;const f=b.dataset.d||(ym>today().slice(0,7)?ym+'-01':today());open('res','',{who:eu(),from:f,to:iso(dn(f)+2),note:''})},
  res(b){const r=R.find(x=>x.id===b.dataset.id);r&&socio()&&open('res',r.id,{who:r.who,from:r.from,to:r.to,note:r.note||''})},
+ foto(){if(!busy)ARQ.click()},async semfoto(){if(busy)return;busy=true;const id=S.foto,por=async x=>{chk(await sb.rpc('set_house_photo',{p_photo:x}));await fresh('house')};try{await por(null);toast('Foto removida.',()=>por(id).catch(e=>toast(errT(e))))}catch(e){toast(errT(e))}finally{busy=false}},
  sel(b){const id=b.dataset.id;SEL.has(id)?SEL.delete(id):SEL.add(id);render()},todas(){pend().forEach(n=>SEL.add(n.id));render()},
  ree(){const ids=pend().filter(n=>SEL.has(n.id)).map(n=>n.id);if(ids.length&&ok()&&socio())open('ree','',{ids,paid:eu()})},
  async desfaz(b){if(busy||!ok())return;const f=F;busy=true;b.disabled=true;try{chk(await sb.from('expenses').delete().eq('id',f.v.n.expense));await Promise.all([fresh('notes'),fresh('expenses')]);if(F===f)close();toast('Reembolso desfeito.')}catch(e){if(F===f)$('err').textContent=errT(e)}finally{busy=false;b.disabled=false}},
@@ -310,7 +323,7 @@ const seq={},cur={};
 const load=t=>{if(['partners','house','rule'].includes(t))t='house';return cur[t]=fetchT(t)};
 async function fetchT(t){
  const n=seq[t]=(seq[t]||0)+1;let set,k;
- if(t==='house'){const[p,h,r]=await Promise.all([all('partners'),sb.from('house').select('name').maybeSingle().then(chk),socio()?sb.from('rule').select('mode,pct').maybeSingle().then(chk):null]);k='s';set=()=>S={house:h?.name||DEF.house,people:p.length?p:DEF.people,mode:r?.mode==='pct'?'pct':'equal',pct:r?.pct||{}}}
+ if(t==='house'){const[p,h,r]=await Promise.all([all('partners'),sb.from('house').select('name,photo').maybeSingle().then(chk),socio()?sb.from('rule').select('mode,pct').maybeSingle().then(chk):null]);const foto=h?.photo||'';if(foto&&!(FOTO.id===foto&&Date.now()-FOTO.t<3e6)){const{data}=await sb.storage.from('casa').createSignedUrl(foto,3600);if(data)FOTO={id:foto,url:data.signedUrl,t:Date.now()}}k='s';set=()=>S={foto,house:h?.name||DEF.house,people:p.length?p:DEF.people,mode:r?.mode==='pct'?'pct':'equal',pct:r?.pct||{}}}
  else if(t==='members'){const[m,c,i]=await Promise.all([all(t),sb.from('contacts').select('*').then(chk),M.role==='admin'?fn({action:'invite_list'}).then(x=>x.invites).catch(()=>null):[]]);k='m';set=()=>{MS=m;INV=i||INV;INVOK=!!i;CT=Object.fromEntries(c.map(x=>[x.user_id,x.email]))}}
  else{const l=(await all(t)).filter(good[t]);if(!l.length&&{reservations:R,expenses:E,payments:P,notes:N}[t].length&&!await self_(M.user_id))return;if(t==='notes')await sign(l.flatMap(x=>x.photos));k={reservations:'r',expenses:'e',payments:'p',notes:'n'}[t];
   set=()=>{l.forEach(x=>{const{created_by,created_at,author,expense,paid_by,paid_at,...d}=x;raw[x.id]=d});if(k==='r')R=l;if(k==='e')E=l;if(k==='p')P=l;if(k==='n')N=l}}

@@ -48,6 +48,7 @@ button.day:hover{background:var(--alt)}
 .bar.bad span{box-shadow:inset 0 0 0 2px var(--warn)}
 .pa,.pi,.bar.pa span,.bar.pi span{background:var(--a);color:#fff}.pb,.pj,.bar.pb span,.bar.pj span{background:var(--b);color:#260b02}.pc,.pk,.bar.pc span,.bar.pk span{background:var(--c);color:#2c2000}.pd,.pl,.bar.pd span,.bar.pl span{background:#6a4fb3;color:#fff}.pe,.bar.pe span{background:#1f7a4c;color:#fff}.pf,.bar.pf span{background:#b8265b;color:#fff}.pg,.bar.pg span{background:#8a4b2f;color:#fff}.ph,.bar.ph span{background:#9fd0f0;color:#0c2f37}
 
+.pix{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;padding:4px 0}.pix p{flex:1 1 170px}.pix p span,.pix b{display:block}.pix b{font-weight:500;font-variant-numeric:tabular-nums}.pix div{display:flex;gap:8px}
 /* foto da casa */
 .foto{display:block;width:100%;height:clamp(130px,24vw,240px);object-fit:cover;border-radius:4px;background:var(--alt)}.t-calendario .foto{width:calc(100% + 32px);margin:-16px -16px -12px;border-radius:0}
 
